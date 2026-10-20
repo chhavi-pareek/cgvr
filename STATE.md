@@ -587,6 +587,29 @@
         - museum evacuation W1 lower in 0 of 8 for every policy, higher in 2/1/1/0/1.
       - Reference inside at the end (seeds 30-59): Qwen 72/132, Llama 16/32, Gemma 28/48, Mistral 410/820. Gemma: every policy leaves 0-2 inside.
     - Paper: TODOs filled from these numbers (abstract 247 words). main 11 pp, supplement 20 pp, 0 errors, 0 undefined refs. Numbers audit: 2 unmatched (both E_max 9.21). Overlap with the ICIIPC drafts 1.2-1.4%.
+- **Round 12 (2026-10-20 ~19:20; the user asked to "evaluate all the weaknesses a reviewer can point out ... try to fix them all"). Robustness checks for three reviewer objections. Pre-registered here and committed before any run.**
+  - **Objections tested:**
+    1. The tail claim (P3) rests on two settings, both in the Gemma museum.
+    2. The gains might be an artifact of a weak (additive) surrogate.
+    3. The revision window W_r = 60 s was set once and never varied.
+  - **New switch:** `--surrogate pairwise` (llm/policy.py `Pairwise`): the additive model plus a one-hot of every pair of context factors. It is off by default, and the default path is unchanged (43 LLM tests pass).
+    - Held-out fit check on random contexts: mean KL(q||p) is 8-42% lower than additive across 3 scenarios x {Qwen, Gemma} x {300, 1000} training contexts.
+  - **Config:** every job uses the round 11 F+R flags (`--prefetch 30 60 120 --revise 60 --rev-aware charge`, strict PARITY, cascade/reh, cascade, VL, RR, cascade/rev-aware).
+  - **A. Scarcer model:** `--speed 0.5`, N = 2000, seeds 0-29, all 12 scenario x model pairs. Paired by seed with the standard x0.5 runs: baselines in `speed/` and `airport/`; strict PARITY in `strict/` and `airport/`.
+  - **B. Stronger surrogate:** `--surrogate pairwise`, seeds 30-59, paired with r11 FR (additive) on the same seeds. Settings: museum Qwen N1000, museum Gemma N1000 and N2000, station Gemma N1000, airport Qwen N1000.
+  - **C. Revision window:** `--revise` 15, 30 and 120, seeds 30-59, in museum Qwen N1000 (dev pair) and museum Gemma N1000. Paired with r11 FR (W_r = 60).
+  - **Predictions** (paired Wilcoxon by seed, Holm within each prediction, p < 0.01):
+    - **Q1 (A, tail on the same footing):** where the cap binds under F+R at x0.5 (best F+R baseline, rev-aware included, >= 0.05% over cap), PARITY's time over the cap is significantly below the best of them in >= half of those settings, and above in none. Void if none binds.
+    - **Q2 (A, against standard practice at x0.5):**
+      - (a) PARITY F+R has significantly lower time over the cap than the best standard x0.5 baseline in every setting where the standard x0.5 cap binds;
+      - (b) significantly lower mean drift than the best standard x0.5 baseline in >= 8 of 12.
+    - **Q3 (B, stronger surrogate):** where the cap binds with the pairwise surrogate (same rule as Q1), PARITY's time over the cap is significantly below the best baseline in >= half and above in none. Void if none binds.
+    - Without prediction:
+      - B: each policy's drift with the pairwise vs the additive surrogate;
+      - C: drift, changes and delay as functions of W_r;
+      - A: C-rev vs PARITY on mean drift.
+  - Outputs: `bench/logs/ieee/r12/{half,pair,win}_*`. Script: `bench/logs/aci/scripts/r12.sh`.
+  - After the runs, on an idle machine: scheduler CPU cost with prefetch + revision (`bench/logs/aci/scripts/timing_rev.py`). Without prediction.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
