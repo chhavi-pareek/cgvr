@@ -2,7 +2,8 @@
 model ignores, as a detail of a richer prompt might be. Each person draws a value on arrival, from a hash of the place
 and the person, so the world's random draws, and with them the reference crowd, are exactly the base scenario's; the
 answer table is the base table repeated K times. A scheduler sees K times as many contexts, so the reply cache and
-revision, which need a context to recur, are tested where it recurs K times less often.
+revision, which need a context to recur, are tested where it recurs K times less often. The charge-prediction kernel
+factorizes over the base context and the new factor; llm/schedule.py uses that (`G`) instead of a dense kernel.
 """
 import numpy as np
 
@@ -23,7 +24,7 @@ def granular(base, K):
 
     s = Scenario()
     s.__dict__.update({k: v for k, v in vars(base).items() if not k.startswith("__")})
-    s.World, s.K, s.base = World, K, base
+    s.World, s.G, s.base = World, K, base
     s.SIZES = tuple(base.SIZES) + (K,)
     s.N_CTX = base.N_CTX * K
     s.ctx_parts = lambda c: tuple(base.ctx_parts(np.asarray(c) // K)) + (np.asarray(c) % K,)

@@ -204,7 +204,14 @@ class DriftBound:
         # spent, each scored once its context has been answered (delayed feedback)
         self.aci, self.a_t, self.aci_err, self.aci_mode = aci, alpha / 2, [], aci_mode
         self.pred = np.full(self.n_ctx, E_MAX)
-        if novel or bound == "risk":
+        self.G = getattr(scn, "G", None)
+        if self.G and bound == "risk" and not novel:
+            # round 13, granular scenario: the kernel factorizes over the base context and the ignored factor
+            # (weight 1 for the same value, exp(-1/tau) otherwise), so it is never built densely
+            bp = np.stack(scn.base.ctx_parts(np.arange(scn.base.N_CTX)), 1)
+            self.Kb = np.exp(-(bp[:, None, :] != bp[None, :, :]).sum(2) / tau)
+            self.gam, self.K = np.exp(-1.0 / tau), None
+        elif novel or bound == "risk":
             parts = np.stack(scn.ctx_parts(np.arange(self.n_ctx)), 1)
             h = (parts[:, None, :] != parts[None, :, :]).sum(2).astype(np.float64)
             self.K = np.exp(-h / tau)
@@ -261,9 +268,24 @@ class DriftBound:
     def _predict(self):
         """Risk: each context's predicted charge, the kernel average of its neighbours' charges."""
         s = np.fromiter(self.exact.keys(), np.int64)
+        if self.K is None:
+            self._predict_granular(s, np.fromiter(self.exact.values(), float))
+            return
         w = self.K[:, s].sum(1)
         self.pred = np.where(w > 0, self.K[:, s] @ np.fromiter(self.exact.values(), float) / np.maximum(w, 1e-300),
                              E_MAX)
+
+    def _predict_granular(self, s, v):
+        """_predict for a granular scenario: the same sums, over the base contexts and the factor's values."""
+        nb, G, g = self.Kb.shape[0], self.G, self.gam
+        A, C = np.zeros((nb, G)), np.zeros((nb, G))
+        np.add.at(A, (s // G, s % G), v)
+        np.add.at(C, (s // G, s % G), 1.0)
+        num = ((1 - g) * (self.Kb @ A) + g * (self.Kb @ A.sum(1))[:, None]).ravel()
+        den = ((1 - g) * (self.Kb @ C) + g * (self.Kb @ C.sum(1))[:, None]).ravel()
+        num[s] -= v                                   # a context never predicts itself
+        den[s] -= 1.0
+        self.pred = np.where(den > 1e-10, num / np.maximum(den, 1e-300), E_MAX)
 
     def residual(self, c, q, p, pred=None, w=1.0):
         """A calibration reply at a context nobody had paid for: its drift minus the prediction.
