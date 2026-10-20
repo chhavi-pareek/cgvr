@@ -610,6 +610,23 @@
       - A: C-rev vs PARITY on mean drift.
   - Outputs: `bench/logs/ieee/r12/{half,pair,win}_*`. Script: `bench/logs/aci/scripts/r12.sh`.
   - After the runs, on an idle machine: scheduler CPU cost with prefetch + revision (`bench/logs/aci/scripts/timing_rev.py`). Without prediction.
+- **Round 13 (2026-10-20 ~19:45; the user asked for "any other weaknesses ... strengthen them"). Pre-registered here and committed before any run.**
+  - **Objections tested:**
+    1. Caching and revision need contexts to recur, but real prompts are finer.
+    2. Round 11 reused seeds 30-59, whose round-10 results we had seen, so its seeds were not blind.
+  - **New switch:** `--granular K` (llm/granular.py). Every context gains a factor with K values that the model ignores; each person's value is a hash of place and person. World draws and the reference crowd are unchanged, field for field (checked in 3 scenarios), and the table is the base table repeated K times.
+  - **Config:** round 11 F and F+R flags.
+  - **G. Granularity:** museum Qwen N1000 and museum Gemma N1000, K = 4 and 16, configs F and F+R, seeds 30-59 (8 jobs). K = 1 is r11.
+  - **F. Fresh seeds:** museum Gemma N1000 and N2000 (the two settings where the cap binds under F+R), seeds 90-119, configs F and F+R (4 jobs).
+  - **Predictions** (paired Wilcoxon by seed, Holm within each prediction, p < 0.01):
+    - **G1:** at K = 16, F+R has significantly lower mean drift than F for each of the 5 policies in both settings: >= 8 of the 10 policy-setting tests lower, none higher.
+    - **G2:** in the Gemma museum at K = 4 and K = 16 under F+R, where the cap binds (best F+R baseline incl. C-rev >= 0.05%), PARITY's time over the cap is significantly below the best of them in >= half, above in none. Void if none binds.
+    - **F1:** on seeds 90-119 in the Gemma museum at N 1000 and 2000:
+      - (a) every policy's drift is lower under F+R than F (10 of 10);
+      - (b) P3 holds in both settings where the cap binds;
+      - (c) crowd TV is lower under F+R in 10 of 10.
+    - Without prediction: cached share, revisions and drift as functions of K; C-rev vs PARITY.
+  - Outputs: `bench/logs/ieee/r13/{gran,fresh}_*`. Script: `bench/logs/aci/scripts/r13.sh`. Runs after round 12 finishes. The CPU timing (round 12) runs after both, on an idle machine.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
