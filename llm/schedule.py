@@ -30,7 +30,7 @@ from collections import deque
 import numpy as np
 
 from . import station
-from .policy import FLOOR, Distilled, Marginal, kl
+from .policy import FLOOR, Distilled, Marginal, Pairwise, kl
 from .station import N_ACT
 
 VIEW_PERIOD = 300          # the viewer moves to another zone every five minutes
@@ -506,7 +506,7 @@ class Run:
         self.cal_adapt = cal_adapt                            # risk: size the calibration share by its value
         self.rehearse_orders = rehearse_orders and rotations is not None
         self.explore_eff = explore if cal_adapt else None
-        self.sur = Distilled(scn=self.scn) if surrogate == "distilled" else Marginal(self.scn)
+        self.sur = {"distilled": Distilled, "pairwise": Pairwise}.get(surrogate, Marginal)(scn=self.scn)
         self.drift = DriftBound(novel, bound, alpha, tau=tau, delta=delta, eta=eta, scn=self.scn, wtau=wtau, wdecay=wdecay, strata=strata, rotations=rotations is not None,
                                 aci=aci, aci_mode=aci_mode)
         # post hoc (round 8): the surrogate served sharpened (every policy alike), or sharpened where PARITY's

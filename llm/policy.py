@@ -135,6 +135,16 @@ def features(c, scn=station):
     return np.hstack(cols)
 
 
+def features_pairs(c, scn=station):
+    """features() plus a one-hot of every pair of context factors (reviewer check, round 12)."""
+    parts, sizes = scn.ctx_parts(np.atleast_1d(c)), scn.SIZES
+    cols = [features(c, scn)]
+    for i in range(len(sizes)):
+        for j in range(i + 1, len(sizes)):
+            cols.append(np.eye(sizes[i] * sizes[j])[parts[i] * sizes[j] + parts[j]])
+    return np.hstack(cols)
+
+
 class Marginal:
     """The average reply per persona (the global average before a persona has been seen). Like
     Distilled it changes only when fitted: the ledger's exact charges are computed for the
@@ -165,6 +175,7 @@ class Marginal:
 
 class Distilled:
     """Additive log-linear model fitted to every reply's soft label (minimises KL(p || q))."""
+    feat = staticmethod(features)
 
     def __init__(self, l2=1e-3, scn=station):
         self.scn = scn
@@ -174,7 +185,7 @@ class Distilled:
         self.l2 = l2
 
     def observe(self, c, p):
-        self.X.append(features(c, self.scn))
+        self.X.append(self.feat(c, self.scn))
         self.Y.append(np.atleast_2d(p))
 
     def fit(self, iters=200, lr=0.5):
@@ -191,8 +202,23 @@ class Distilled:
             self.b -= lr * g.sum(0)
 
     def __call__(self, c):
-        z = features(c, self.scn) @ self.W + self.b
+        z = self.feat(c, self.scn) @ self.W + self.b
         z -= z.max(1, keepdims=True)
         q = np.exp(z)
         q = np.maximum(q / q.sum(1, keepdims=True), FLOOR)
         return q / q.sum(1, keepdims=True)
+
+
+class Pairwise(Distilled):
+    """Distilled with every pairwise interaction of the context factors too (reviewer check, round 12). The step is
+    scaled by the ratio of active features, additive over pairwise, so that gradient descent stays stable."""
+    feat = staticmethod(features_pairs)
+
+    def __init__(self, l2=1e-3, scn=station):
+        super().__init__(l2, scn)
+        k = len(scn.SIZES)
+        self.W = np.zeros((features_pairs(0, scn).shape[1], N_ACT))
+        self.step = k / (k + k * (k - 1) / 2)
+
+    def fit(self, iters=200, lr=0.5):
+        super().fit(iters, lr * self.step)

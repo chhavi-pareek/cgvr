@@ -147,7 +147,8 @@ def main():
                          "included; also runs cascade pricing them by its own score (cascade/rev-aware)")
     ap.add_argument("--policies", nargs="+", default=None, help="only these conditions (names as printed)")
     ap.add_argument("--base", default=None, help="the condition every other is compared with, seed by seed (default: the first)")
-    ap.add_argument("--surrogate", choices=("distilled", "marginal"), default="distilled")
+    ap.add_argument("--surrogate", choices=("distilled", "marginal", "pairwise"), default="distilled",
+                    help="post hoc (round 12): pairwise adds every interaction of two context factors")
     ap.add_argument("--csv", default=None, help="also write one row per run (policy, N, seed, every summary field)")
     ap.add_argument("--order-free", action="store_true",
                     help="reference = the model with the options in a random order (mean over six rotations)")
