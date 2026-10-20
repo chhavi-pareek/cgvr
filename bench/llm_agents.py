@@ -46,6 +46,7 @@ from scipy import stats
 
 from llm import airport_mem, museum, museum_mem, museum_phased, station, station_mem
 from llm.policy import build_rotations, build_table
+from llm.granular import granular, table as granular_table
 from llm.schedule import Run
 
 # crowd outcomes printed per scenario (Station.outcomes / Museum.outcomes)
@@ -147,6 +148,8 @@ def main():
                          "included; also runs cascade pricing them by its own score (cascade/rev-aware)")
     ap.add_argument("--policies", nargs="+", default=None, help="only these conditions (names as printed)")
     ap.add_argument("--base", default=None, help="the condition every other is compared with, seed by seed (default: the first)")
+    ap.add_argument("--granular", type=int, default=1, metavar="K",
+                    help="post hoc (round 13): every context gains a factor with K values the model ignores")
     ap.add_argument("--surrogate", choices=("distilled", "marginal", "pairwise"), default="distilled",
                     help="post hoc (round 12): pairwise adds every interaction of two context factors")
     ap.add_argument("--csv", default=None, help="also write one row per run (policy, N, seed, every summary field)")
@@ -234,6 +237,9 @@ def main():
     # every scenario is served at one measured speed
     P = build_table(a.model, scn=None if scn is station else scn)[0]
     lat = build_table(a.model)[1] / a.speed
+    if a.granular > 1:
+        assert not a.order_free
+        scn, P = granular(scn, a.granular), granular_table(P, a.granular)
     extra = {}
     if a.order_free:
         R = build_rotations(a.model, scn=None if scn is station else scn)[0]
