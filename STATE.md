@@ -665,6 +665,18 @@
   - **L. Live re-query.** The paper substitutes the tabulated answer for a live call. Check: re-ask each of the 4 models at 100 random contexts (rng seed 7) in each memory scenario, on the same Ollama 0.20.3, and compare with the table. Script: `bench/logs/aci/scripts/live_check.py`; output `bench/logs/ieee/live/live_check.csv`.
     - **L1 (expectation):** the live distribution matches the table at every one of the 1200 contexts, with TV < 1e-3, and the most likely action is the same at all 1200.
     - Reported without prediction: live vs table latency per model and scenario.
+  - **D. Count cap (objection: is the predicted, conformal charge needed, or does counting suffice?).**
+    - **Switch** (e52cbe6): `--count K` adds matched PARITY whose every surrogate decision is charged cap/K, so K fit in a stretch. It has no prediction, no margin and no calibration share (X = 0; that budget goes to the main bucket). Otherwise it is PARITY F+R: strict, rev-aware, holds of at most 30 s, rehearsal, prefetch, revision. Off by default; 44 LLM tests pass.
+    - **Runs:** K = 1, 2, 4, 8, plus PARITY rerun in every job, in the settings where the cap binds with revision:
+      - museum Gemma N1000 and N2000, seeds 30-59;
+      - museum Gemma and Qwen at `--granular 16`, N1000, seeds 30-59;
+      - museum Gemma x0.5, N2000, seeds 0-29.
+      - Script: `bench/logs/aci/scripts/r14.sh`; outputs `bench/logs/ieee/r14/count_*`. Launched after the live check, so that check's latencies are not measured under load.
+    - **Predictions** (paired Wilcoxon by seed, Holm within each prediction, p < 0.01):
+      - **D0:** PARITY's rerun reproduces its earlier runs (r11 `val_FR`, r13 `gran16_FR`, r12 `half`) field for field.
+      - **D1 (matched hold):** in each setting, the matched count cap is the K whose mean held time per agent-hour is closest to PARITY's in ratio. PARITY's time over the cap is significantly below it in >= 4 of 5 settings and above it in none.
+      - **D2 (no dominance):** none of the 20 setting-K pairs has both significantly lower time over the cap and significantly lower held time than PARITY.
+      - Without prediction: mean drift, forced decisions and crowd TV per K.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
