@@ -677,6 +677,29 @@
       - **D1 (matched hold):** in each setting, the matched count cap is the K whose mean held time per agent-hour is closest to PARITY's in ratio. PARITY's time over the cap is significantly below it in >= 4 of 5 settings and above it in none.
       - **D2 (no dominance):** none of the 20 setting-K pairs has both significantly lower time over the cap and significantly lower held time than PARITY.
       - Without prediction: mean drift, forced decisions and crowd TV per K.
+- **Round 14 results (2026-10-20 22:21).** Summaries: `bench/logs/ieee/r14/summary.txt` and the live/count lines in `IEEE_Access_paper/review/make_tables_summary.txt` (`live_summary`, `r14_summary`). Table `tables/r14.tex`.
+  - **L1 fails as stated, 6 of 1200 above TV 1e-3.**
+    - All 1188 contexts asked once are bit-for-bit identical to the tables; the top answer matches at 1200/1200.
+    - The 12 mismatches are exactly position 0 of each set, which the script had asked twice in a row (warm-up). Those came back from Ollama's prompt cache with TV <= 0.012.
+    - `live_repeat.py` (Llama museum, 6 fresh contexts asked twice): first call TV 0, repeated call TV 0.003-0.010. Cause confirmed.
+    - Latency is not compared: Low Power Mode was on during the re-query.
+  - **D0 holds:** the PARITY reruns reproduce r11/r13/r12 field for field (150/150 runs).
+  - **D1 fails:** PARITY is lower than the matched count in 1/5 (Qwen K16: 1.48 vs 2.18%, matched K=1). The matched count is K=1 in 4 settings and K=2 in Gemma K16.
+  - **D2 holds:** no count dominates PARITY.
+  - Count cap K=1 (= charging E_MAX) vs PARITY:
+    - held 1.36-2.04x, forced 1.56-2.24x;
+    - over cap 0.79-1.47x: higher in Qwen K16, nominally lower in Gemma K16 (raw p 0.007), n.s. in the other three.
+  - Count caps K=4/8: over cap 1.14-3.44x. Mean drift is 14-16% lower in the Gemma museum at x1 (no calibration share, few holds), but not at K16 or x0.5.
+  - **Paper:**
+    - The robustness section has the count-cap paragraph; the abstract (250 words), intro, Discussion and Conclusion say the prediction and margin "chiefly save holds".
+    - The Method sentence on E_MAX ("far too blunt") was corrected.
+    - Also new:
+      - letter mass (Llama 54-93%) and option order (TV 0.15-0.31; top answer stable at 0-63%), with numbers in `prompt_summary`;
+      - the pre-registration self-attestation caveat; the Holm-scope sentence;
+      - supplement Table register (every prediction);
+      - overview figure (`make_overview.py`, figs/overview.pdf);
+      - SGLang and Autellix refs (verified); graphical-abstract label fix.
+    - Build: main 15 pp, supplement 24 pp, 0 errors, 0 undefined. Audit: 2 unmatched (E_max). Overlap: 0.9%.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
