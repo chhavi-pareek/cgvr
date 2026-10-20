@@ -496,7 +496,7 @@ class Run:
                  cal_at_request=True, aci=None, cache=False, fill=False, aci_mode="cal",
                  spill=False, debit=False, tau=0.5, wtau=None, wdecay=None, value="charge", strict=False, strata=False,
                  oracle=False, serve="fwd", serve_local=False, prefetch=None, ahead_value=False, cal_target=0.0, flat=False,
-                 revise=None, rev_aware=False):
+                 revise=None, rev_aware=False, count_cap=None):
         self.ledger = policy != "parity_nocap"
         policy = "parity" if policy == "parity_nocap" else policy
         self.n, self.policy, self.P, self.cap = n, policy, P, cap
@@ -623,6 +623,9 @@ class Run:
         # upper bound (post hoc): charges are the true drift of the surrogate in use, read from the table; for
         # cascade, the decisions with the largest true drift are escalated first
         self.oracle = oracle
+        # post hoc baseline (round 14): every surrogate decision is charged cap / count_cap, so the ledger allows
+        # count_cap of them per stretch -- periodic restoration by counting, with no prediction and no margin
+        self.count_cap = count_cap
         self.far = far_salience
         # cache: a decision at a context the model has answered is drawn from that answer (the
         # reference itself, so it drifts 0 and ends the stretch like a model decision), and no
@@ -733,6 +736,8 @@ class Run:
         if self.oracle:
             c = np.atleast_1d(c)
             return kl(self.sur(c), self.P[c])
+        if self.count_cap:
+            return np.full(np.atleast_1d(c).shape, self.cap / self.count_cap * (1 - 1e-9))
         if self.risk:
             return self.drift.charge_at(c, self.R[np.atleast_1d(i)] / 2)
         return self.drift(c)

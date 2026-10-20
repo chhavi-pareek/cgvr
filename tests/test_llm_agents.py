@@ -537,6 +537,22 @@ def test_revision_removes_drift_it_revises_and_is_off_by_default():
         assert s["switched_per_agent_h"] <= s["revised_per_agent_h"]
 
 
+
+def test_count_cap_allows_k_surrogate_decisions_per_stretch_and_is_off_by_default():
+    kw = dict(bound="risk", alpha=0.2, explore=0.0, prune=True, strict=True, spill=True, debit=True)
+    slow = np.full(50, 3.0)                              # a scarce model, so stretches run long
+    held = []
+    for k in (1, 3):
+        r = Run(300, "parity", P, slow, seed=3, count_cap=k, **kw)
+        for t in range(300):
+            r.step(t)
+            assert r.nsur.max() <= k                     # no hold limit, so nothing is forced past the count
+        held.append(r.summary()["stall_per_agent_h"])
+    assert held[0] > held[1] > 0                         # a tighter count holds agents longer
+    a = Run(300, "parity", P, slow, seed=3, **kw).run(300).summary()
+    b = Run(300, "parity", P, slow, seed=3, count_cap=None, **kw).run(300).summary()
+    assert {k: repr(v) for k, v in a.items()} == {k: repr(v) for k, v in b.items()}      # repr: nan == nan
+
 def test_unapply_restores_what_the_action_set_and_keeps_what_the_world_changed_since():
     from llm import museum_mem
     st = museum_mem.World(50, np.random.default_rng(0))

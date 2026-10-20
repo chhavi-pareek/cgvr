@@ -146,6 +146,9 @@ def main():
     ap.add_argument("--rev-aware", choices=("charge", "ledger"), default=None,
                     help="post hoc (round 10, with --revise): PARITY prices calls by the charges they would remove, revisions "
                          "included; also runs cascade pricing them by its own score (cascade/rev-aware)")
+    ap.add_argument("--count", nargs="+", type=int, default=[], metavar="K",
+                    help="post hoc baseline (round 14, with --risk and --strict): also run matched PARITY charging every "
+                         "surrogate decision cap / K (K per stretch), with no calibration share")
     ap.add_argument("--policies", nargs="+", default=None, help="only these conditions (names as printed)")
     ap.add_argument("--base", default=None, help="the condition every other is compared with, seed by seed (default: the first)")
     ap.add_argument("--granular", type=int, default=1, metavar="K",
@@ -211,13 +214,16 @@ def main():
                     conds.insert(at, (f"parity/risk strict wcp {a.wcp[0]:g} {a.wcp[1]:g} strata{tag}", dict(full, **wk, strict=True, strata=True)))
     if a.local and a.risk and a.strict:
         conds.insert(at, (f"parity/risk strict local{tag}", dict(full, spill=True, debit=True, strict=True, serve_local=True)))
+    if a.count and a.risk and a.strict:
+        for k in a.count:
+            conds.append((f"parity/count {k} strict{tag}", dict(full, spill=True, debit=True, strict=True, count_cap=k, explore=0.0)))
     if a.oracle and a.risk:
         conds.append((f"parity/oracle strict{tag}", dict(full, spill=True, debit=True, strict=True, oracle=True, explore=0.0)))
     if a.oracle:
         conds.append(("cascade/oracle", dict(oracle=True)))
     if a.revise and a.rev_aware:
         for i, (name, kw) in enumerate(conds):
-            if name.startswith("parity/risk strict"):
+            if name.startswith(("parity/risk strict", "parity/count")):
                 conds[i] = (name, dict(kw, rev_aware=True if a.rev_aware == "charge" else "ledger"))
         conds.append(("cascade/rev-aware", dict(rev_aware=True)))
     if a.cascade_hold and a.max_wait:
