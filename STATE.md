@@ -661,6 +661,10 @@
       - at x0.5 PARITY loses the tail to C-rev in the airport.
     - Analyses table float is now [tp] (it was stuck at the end).
     - Build: main 14 pp, supplement 22 pp, 0 errors. Audit: 2 unmatched (E_max 9.21). Overlap with ICIIPC: 0.9%.
+- **Round 14 (2026-10-20 ~21:40; the user asked again for weaknesses a reviewer could point to, and to fix them). Pre-registered here before any run.**
+  - **L. Live re-query.** The paper substitutes the tabulated answer for a live call. Check: re-ask each of the 4 models at 100 random contexts (rng seed 7) in each memory scenario, on the same Ollama 0.20.3, and compare with the table. Script: `bench/logs/aci/scripts/live_check.py`; output `bench/logs/ieee/live/live_check.csv`.
+    - **L1 (expectation):** the live distribution matches the table at every one of the 1200 contexts, with TV < 1e-3, and the most likely action is the same at all 1200.
+    - Reported without prediction: live vs table latency per model and scenario.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
