@@ -630,6 +630,37 @@
   - **Incident (19:28-19:36):** round 13 was first launched at 19:28, alongside round 12. The K = 16 jobs tried to build the charge-prediction kernel densely (82944^2 floats, ~55 GB), and the machine ran out of memory and was restarted. No round 13 run had finished. Round 12 had finished 7 of 23 jobs (pair museum x3, win15 x2, win30 x2); the other jobs were killed.
     - Fix (b4480ed): a factorized kernel for granular scenarios, equal to the dense one to 1e-13, under 1 GB. Predictions and design are unchanged.
     - Relaunched: the rest of round 12, then round 13, then the timing script. Nothing from the killed jobs was read.
+- **Rounds 12 and 13: results (2026-10-20 21:01; all 23 + 12 jobs written).** Summaries: `bench/logs/ieee/r12/summary.txt`, `bench/logs/ieee/r13/summary.txt`; paper tables `r12.tex`, `win12.tex`, `r13.tex` (IEEE_Access_paper/make_tables.py `r12_summary`, `win_table`, `r13_summary`). Six of the nine predicted outcomes held, three failed.
+  - **Q1 fails (x0.5, same footing).** The cap binds with revision in 7 pairs. PARITY is lower in 2 (museum Gemma 2.06 vs 2.95%, Mistral 2.14 vs 2.86%) and higher in 2 (airport Qwen 0.17 vs C-rev 0.10%, airport Mistral 0.20 vs 0.11%). It is not significant in museum Qwen, airport Gemma and station Gemma.
+  - **Q2a fails.** The standard x0.5 cap binds in 9 pairs. PARITY F+R is lower in 5 (museum Qwen/Gemma/Mistral 6.1/6.3/4.5x; station Qwen/Gemma 5.1/2.0x). It is not significant in the airport (3) and station Mistral.
+  - **Q2b holds:** drift is lower than the best standard x0.5 baseline in 9 of 12, higher in 0 (median ratio 0.83).
+  - Without prediction (x0.5):
+    - PARITY vs C-rev drift: PARITY lower in 3 (museum Llama, Gemma, Mistral), higher in 8.
+    - PARITY holds 8-285 s per agent-hour (0.2-7.9%) and forces 0.2-8.7 decisions per agent-hour.
+  - **Q3 holds (pairwise surrogate).** The cap binds in museum Gemma N1000/2000: PARITY 0.212/0.201% vs RR 0.253/0.544%.
+    - Drift ratio pairwise/additive is 0.94-1.13 across policies. It is significant in at most 2 of 5 settings per policy.
+    - PARITY's own over cap is 0.212/0.201 vs 0.108/0.157 additive (unadjusted p 0.036/0.045).
+  - **Window (no prediction).**
+    - Longer W_r lowers drift (PARITY Qwen 12.5 -> 6.5, Gemma 18.3 -> 14.3 from 15 to 120 s), at more changes and delay. Exceptions: Gemma C-rev and cascade/reh are lowest at 60 s.
+    - C-rev has the lowest mean at every window.
+    - Gemma over cap: PARITY is lowest at 15/60/120 s. At 30 s cascade/reh is 0.246 vs PARITY 0.252.
+  - **G1 fails.** At K=16, revision lowers drift in 4 of 10, higher in 0. Ratios are 0.86-0.98.
+    - Cached share: 67% -> 30-34% -> 13-16%.
+    - PARITY F+R drift is 2.1x (Gemma) and 4.5x (Qwen) the K=1 value.
+  - **G2 holds.** Gemma K4: PARITY 1.275 vs 2.776%; K16: 2.386 vs 3.763%.
+    - Qwen (no prediction) also binds: 0.385 vs 0.835 and 1.478 vs 2.580, both significant.
+    - PARITY/C-rev drift: Qwen 2.50/1.34/1.03 (n.s. at 16); Gemma 1.28/0.70/0.66 (PARITY significantly lower at K 4 and 16).
+  - **F1 holds in full (seeds 90-119).** Drift is lower with revision 10/10, crowd TV is lower 10/10. PARITY 0.121/0.218% vs cascade/reh 0.260/0.366% (Holm p 1.4e-5, 2.4e-5); C-rev 0.446/1.032%.
+  - **CPU (timing_rev.csv):** PARITY F+R costs 2.3-4.3 ms per simulated s at N1000 and 7.1-13.3 at N5000 (117-632 us per decision). C-rev costs 2.8-12.6 ms; the others 1.1-4.4 ms.
+  - Paper (IEEE_Access_paper):
+    - Sec. robust is filled, and Table r13 is in the main text.
+    - Supplement sec:r12 gives every test.
+    - The abstract (249 words), intro, Discussion, Scope and Conclusion now say:
+      - revision needs recurrence;
+      - the ledger kept its lead with finer prompts;
+      - at x0.5 PARITY loses the tail to C-rev in the airport.
+    - Analyses table float is now [tp] (it was stuck at the end).
+    - Build: main 14 pp, supplement 22 pp, 0 errors. Audit: 2 unmatched (E_max 9.21). Overlap with ICIIPC: 0.9%.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
