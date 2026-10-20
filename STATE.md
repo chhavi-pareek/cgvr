@@ -627,6 +627,9 @@
       - (c) crowd TV is lower under F+R in 10 of 10.
     - Without prediction: cached share, revisions and drift as functions of K; C-rev vs PARITY.
   - Outputs: `bench/logs/ieee/r13/{gran,fresh}_*`. Script: `bench/logs/aci/scripts/r13.sh`. Runs after round 12 finishes. The CPU timing (round 12) runs after both, on an idle machine.
+  - **Incident (19:28-19:36):** round 13 was first launched at 19:28, alongside round 12. The K = 16 jobs tried to build the charge-prediction kernel densely (82944^2 floats, ~55 GB), and the machine ran out of memory and was restarted. No round 13 run had finished. Round 12 had finished 7 of 23 jobs (pair museum x3, win15 x2, win30 x2); the other jobs were killed.
+    - Fix (b4480ed): a factorized kernel for granular scenarios, equal to the dense one to 1e-13, under 1 GB. Predictions and design are unchanged.
+    - Relaunched: the rest of round 12, then round 13, then the timing script. Nothing from the killed jobs was read.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
