@@ -63,14 +63,20 @@ def ask(c, model=MODEL, timeout=120, scn=None, rot=0, mass=False):
     t0 = time.perf_counter()
     out = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
     dt = time.perf_counter() - t0
+    p, on = letter_dist(((t["token"], t["logprob"]) for t in out["logprobs"][0]["top_logprobs"]), rot)
+    return (p, dt, on) if mass else (p, dt)
+
+
+def letter_dist(top, rot=0):
+    """(the six-action distribution, the letters' total probability) from the first token's top
+    (token, logprob) pairs, the options shown rotated by rot."""
     p = np.full(N_ACT, FLOOR)
-    for tok in out["logprobs"][0]["top_logprobs"]:
-        s = tok["token"].strip()
+    for tok, lp in top:
+        s = tok.strip()
         if len(s) == 1 and s in LETTERS:
             j = (LETTERS.index(s) + rot) % N_ACT
-            p[j] = max(p[j], math.exp(tok["logprob"]))
-    on = float(np.where(p > FLOOR, p, 0).sum())
-    return (p / p.sum(), dt, on) if mass else (p / p.sum(), dt)
+            p[j] = max(p[j], math.exp(lp))
+    return p / p.sum(), float(np.where(p > FLOOR, p, 0).sum())
 
 
 def table_path(model=MODEL, scn=None, rot=0):

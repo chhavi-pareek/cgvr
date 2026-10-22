@@ -815,6 +815,21 @@
     - **L4:** the mean live call latency is within 20% of the table latencies the simulator draws from (Gemma, station table) in every run.
     - **L5:** per policy, the live mean drift averaged over the 4 seeds is within 25% of the simulated twins' average.
     - Without prediction: time over the cap, held time, model busy.
+- **Round 17 changes (2026-10-22 ~22:10, before any round 17 run and before any Colab answer is seen).**
+  - **Latency (deviation, either route):** every row of a reworded table gets the Mac latency of its situation's style-0 row.
+    - The Mac's style 1-3 rows were timed beside the round-16 jobs (median 1.93 s vs 1.46 s for the style-0 table). The Server draws service times from the pooled column, so they would have made the reworded model ~25% slower for a reason unrelated to wording.
+    - With the fix, the runs differ from the museum with memory only in the answers. Measured latencies are kept (`latency_measured`, `latency_colab`).
+    - The chain was replaced by `r17_r18_chain2.sh` (22:08), which applies `r17_fix_latency.py` to each table before its runs. The old chain was still waiting for round 16 when it was stopped.
+  - **Colab route (optional; the Mac build keeps running as the fallback):** the Mac build runs at ~1.9 s/call, ~7 h Qwen + ~10 h Gemma left.
+    - `r17_colab_export.py` writes `bench/logs/ieee/r17/colab/{prompts.json.gz, r17_colab.ipynb}`: the repo's own `reworded.prompt` texts and the same request body as `ask`.
+    - The notebook pins Ollama 0.20.3 and asserts the Mac's manifest digests (qwen2.5:7b 845dbda0ea48, gemma2:9b ff02c3702f32).
+    - Order: 472 style-0 situations (every 11th) per model, then styles 1-3, then the remaining style 0.
+    - `llm/policy.py`: `letter_dist` split out of `ask` (same parsing) so raw log-probabilities from elsewhere become tables the same way.
+  - **Acceptance rule (`r17_colab.py`), per model:**
+    - Compare the 472 style-0 answers with the Mac's museum_mem table, and, for Qwen, the Mac's own style 1-3 rows already built.
+    - Pass if mean TV <= 0.01 (a fifth of W0's 0.05) and the top action is the same at >= 97%.
+    - If a model passes, its styles 1-3 come from Colab and style 0 stays the Mac's. W0 is then computed on Colab's own answers for all four styles, so both sides of each comparison come from one back end.
+    - If it fails, the Mac builds that table as planned. The cross-back-end agreement is reported either way.
 - **Paper after round 15 (2026-10-22 ~19:25; paper folder, backups `review/*.before_r15`):**
   - Authors are now Hemavathy R, Chhavi Pareek and Hitarth Mehra (the teacher asked to remove Manas M N and Chetan M Patil).
   - New Sec. VII "Computational Cost":
