@@ -830,6 +830,10 @@
     - Pass if mean TV <= 0.01 (a fifth of W0's 0.05) and the top action is the same at >= 97%.
     - If a model passes, its styles 1-3 come from Colab and style 0 stays the Mac's. W0 is then computed on Colab's own answers for all four styles, so both sides of each comparison come from one back end.
     - If it fails, the Mac builds that table as planned. The cross-back-end agreement is reported either way.
+    - (22:20) The rule counts only on the GPU that answers the styles. Each GPU type writes to its own folder (`MyDrive/parity_r17/<GPU>/`).
+      - `STAGE='test'` runs only the check calls (planned: a T4 test before an A100 full run).
+      - `STAGE='full'` reruns the check on its own GPU and stops before the styles if it fails. The notebook embeds the Mac's 472 answers per model for this.
+      - `r17_colab.py <GPU folder>` gives the verdict of record.
 - **Paper after round 15 (2026-10-22 ~19:25; paper folder, backups `review/*.before_r15`):**
   - Authors are now Hemavathy R, Chhavi Pareek and Hitarth Mehra (the teacher asked to remove Manas M N and Chetan M Patil).
   - New Sec. VII "Computational Cost":
