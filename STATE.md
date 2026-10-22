@@ -794,6 +794,27 @@
     - **A4:** PARITY-A's person p99 (whole visit) is significantly below PARITY's in >= 12 of 24 and above in none.
     - **A5 (runner-up, cap 20):** A20's mean drift is not significantly above C-rev's in >= 12 of 24. Its time over 10 nats is not significantly above C-rev's in any of the 24.
     - **A6 (x0.5):** as A2 for PARITY-A among the x0.5 pairs where the cap binds.
+- **Round 17, reworded prompts (pre-registered 2026-10-22 ~21:00, before any run; tables being built since 20:40).**
+  - **Scenario:** `llm/reworded.py`, the museum with memory with a 4th factor, the wording style, drawn per person. Style 0 is the paper's prompt word for word; styles 1-3 are a plain paraphrase, terse notes and the second person. 20736 contexts. Unlike `granular`, the model's answers may differ by style.
+  - **Tables:** `bench/logs/aci/scripts/r17_tables.py` (Qwen then Gemma, style 0 copied from the museum_mem tables), log `bench/logs/ieee/r17/tables.log`.
+  - **Runs:** Qwen and Gemma, N1000/2000, configs F and F+R, seeds 30-59, factored kernel.
+    - F: PARITY, C+r, C, VL, RR. F+R: the same plus C-rev and PARITY-A.
+    - Outputs `bench/logs/ieee/r17/rw_{F,FR}_{model}_N{n}`.
+  - **Predictions:**
+    - **W0 (expectation, from the tables):** wording moves the answer. Mean TV between styles 1-3 and style 0 at the same situation >= 0.05 for both models, and the top action differs at >= 5% of situation-style pairs.
+    - **W1:** revision lowers mean drift significantly (F+R vs F, paired by seed) in >= 15 of the 20 policy-settings (5 policies x 4) and raises it in none.
+    - **W2:** under F+R, where the cap binds (best baseline incl. C-rev >= 0.05%), PARITY's time over the cap is significantly below the best baseline's in >= half and above in none.
+    - **W3:** as W2 for PARITY-A.
+- **Round 18, live run (pre-registered 2026-10-22 ~21:00).**
+  - `bench/logs/aci/scripts/r18_live.py` with `llm/live.py` (a37ce41).
+  - Museum with memory, Gemma, N1000, 900 s in real time, seeds 30-33. PARITY F+R, PARITY-A and C-rev, each with its simulated twin (same seed, simulated server).
+  - Runs after rounds 16 and 17, with an idle CPU and Ollama serving nothing else. Output `bench/logs/ieee/r18/live_museum_mem_gemma2_N1000.csv`.
+  - **Predictions:**
+    - **L2:** every step of every live run finishes within its second.
+    - **L3:** every completed live call matches the table within TV 1e-3.
+    - **L4:** the mean live call latency is within 20% of the table latencies the simulator draws from (Gemma, station table) in every run.
+    - **L5:** per policy, the live mean drift averaged over the 4 seeds is within 25% of the simulated twins' average.
+    - Without prediction: time over the cap, held time, model busy.
 - **Paper after round 15 (2026-10-22 ~19:25; paper folder, backups `review/*.before_r15`):**
   - Authors are now Hemavathy R, Chhavi Pareek and Hitarth Mehra (the teacher asked to remove Manas M N and Chetan M Patil).
   - New Sec. VII "Computational Cost":
