@@ -707,7 +707,7 @@
     - Settings: museum Qwen, museum Gemma, airport Qwen; N = 2000; seeds 30-59.
     - Configurations: standard (S: cache, fill, strict; policies PARITY, C+r, C, VL, RR) and revision (F+R: plus prefetch 30/60/120, revise 60, rev-aware; plus C-rev). Every job uses `--kernel factored`.
     - Script: `bench/logs/aci/scripts/r15.sh`, 30 jobs; outputs `bench/logs/ieee/r15/sweep_{S,FR}_{scn}_{model}_x{speed}`.
-  - **B. Scaling** (after A, on an idle machine): `bench/logs/aci/scripts/r15_scale.py` writes `bench/logs/ieee/r15/scale.csv`. Each cell runs in a fresh process: CPU s per simulated s, us per decision, and peak RSS.
+  - **B. Scaling** (after A, on an idle machine; the N cells also time the all-model reference crowd, the world alone, without prediction): `bench/logs/aci/scripts/r15_scale.py` writes `bench/logs/ieee/r15/scale.csv`. Each cell runs in a fresh process: CPU s per simulated s, us per decision, and peak RSS.
     - (a) N 1000-20000, museum Gemma F+R, 300 s, seeds 0-2: PARITY dense and factored, C-rev, C, RR.
     - (b) contexts x K = 1, 4, 16, 64, 256 (`granular`; 5184 to 1.3M), N 2000: PARITY factored, plus its default kernel where it fits, C-rev, C.
   - **Predictions** (paired Wilcoxon by seed, Holm within each prediction, p < 0.01; "best standard baseline" = the S baseline with the lowest mean drift at x1):
