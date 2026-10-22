@@ -722,6 +722,29 @@
     - **S1:** per policy, CPU per simulated second grows at most linearly in N (log-log slope <= 1.1 from 1000 to 20000).
     - **S2:** with the factored kernel, PARITY's peak RSS at 1.3M contexts is < 2 GB, and its CPU per simulated second at K = 256 is within 10x of K = 1.
     - Without prediction: holds, forced decisions and crowd TV per speed; the all-LLM crowd's model demand (model-seconds per simulated second).
+- **Round 15 A results (sweep done 19:05, 30/30 jobs, no errors; mains power, Low Power Mode off).** Numbers: `make_tables.r15_summary()`; table `tables/r15.tex`; figure `figs/compute.pdf`.
+  - **R0 fails narrowly: 989 of 990 runs reproduce field for field.**
+    - The one that does not is airport Qwen F+R PARITY seed 57, with 37 fields different (boarded 552 vs 534).
+    - `bench/logs/aci/scripts/r15_r0_seed57.py` -> `r15/r0_seed57.txt`: the dense kernel reproduces r11 exactly and the factored kernel reproduces r15. In lockstep the runs first differ at t = 64 s, when the two predictions differ by <= 1.3e-15.
+    - 1614 of the 3456 airport contexts have exactly tied dense predictions, so the factored sums break a tie differently in the last bit.
+    - Equal to rounding, not bitwise; no other run is affected.
+  - **C1 holds.** PARITY F+R at x0.5 vs the best standard baseline at x1 (RR in the museums, cascade in the airport):
+    - Qwen museum 20.56 vs 21.55 (Holm p 0.10); Gemma museum 30.38 vs 32.69 (p 0.011); both not significantly above.
+    - Airport 5.55 vs 2.60 (p 5.6e-9), significantly above.
+  - **C2 holds.** Gemma museum, PARITY F+R at x0.5 is over the cap 1.83% vs 4.14-6.08% for every standard baseline at x1 (Holm p 7.5e-9).
+  - **C3 holds.** Speed at which PARITY F+R matches the best standard baseline at x1: Qwen museum 0.47, Gemma museum 0.46, airport 1.07. C-rev F+R (no prediction): 0.38, 0.67, 0.63.
+  - **C4 holds.** Revision against each policy's own standard at x1: 0.40-0.82 over the 15 policy-settings, median 0.69, all < 1. Museum 0.40-0.70; airport 0.77-0.82.
+  - **C5 fails.** 3 of 132 steps rise significantly, all in the Gemma museum from x0.25 to x0.5: S view-LOD, S round-robin, FR round-robin.
+    - From x0.25 to x0.5 the cached share rises (RR S 35 -> 44%), but drift per surrogate decision rises about 40% (RR S 95 -> 134 per agent-h of surrogate share).
+    - Reading (untested): a surrogate fitted on more replies drifts more, in reverse KL, where it is still wrong.
+  - **C6 fails narrowly.** At x0.25, PARITY F+R is significantly below all 5 other F+R policies in the Qwen museum. In the Gemma museum it is below 4 of 5; vs round-robin 11.83 vs 12.76%, Holm p 0.013.
+  - **C7 holds.** At x4 the best baseline is over the cap 0.000-0.001%.
+  - PARITY held s/agent-h by speed (x0.25 .. x4): Qwen museum F+R 174/55/8/0.1/0; Gemma museum F+R 295/115/19/3.6/0.1; S is higher at x0.25 (238-321).
+  - **Demand at x1.** The all-model crowd makes 10.2 (Qwen museum), 10.9 (Gemma museum) and 22.3 (Qwen airport) decisions/s. That is 6.7, 14.2 and 14.8 model-s per simulated s; the budget serves 13, 6 and 6%.
+  - Kernel alone, from `r15/kernel.csv` (idle, mains power):
+    - dense vs factored 146-435 ms vs 0.12-0.16 ms at 3456-5184 contexts;
+    - max difference 3.7e-13;
+    - factored 13.5 ms at 1.3M contexts, where the dense matrix would be 14 TB.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
