@@ -745,6 +745,17 @@
     - dense vs factored 146-435 ms vs 0.12-0.16 ms at 3456-5184 contexts;
     - max difference 3.7e-13;
     - factored 13.5 ms at 1.3M contexts, where the dense matrix would be 14 TB.
+- **Round 15 B results (19:10; idle machine, mains power, Low Power Mode off; 132 cells, none failed).** Source: `r15/scale.csv`. Museum Gemma F+R, 300 s, seeds 0-2.
+  - **S1 holds.** Log-log slope of CPU per simulated second from N 1000 to 20000:
+    - PARITY factored 0.89, dense 0.84; C-rev 0.68; cascade 0.95; RR 0.84; reference 0.88.
+    - PARITY factored: 1.03 / 1.61 / 3.63 / 7.64 / 13.98 ms per simulated s at N 1k/2k/5k/10k/20k, i.e. 58-86 us per decision. Dense 60-110 us.
+    - The world alone (reference) costs 0.13-1.77 ms per simulated s, 7-10 us per decision.
+  - **S2 fails narrowly.** At K256 (1,327,104 contexts) PARITY factored peaks at 206 MB (< 2 GB, as predicted) but costs 18.9 ms per simulated s, 11.7x K1 (prediction: <= 10x).
+    - CPU by K: 1.61 / 5.35 / 7.62 / 10.25 / 18.85 ms (67 / 237 / 351 / 479 / 870 us per decision).
+    - The profile (`r15/profile.txt`) attributes 75% at K256 to rehearsal/fill ranking (`_ahead`/`_neighbours`, O(|O| sum n_f)).
+  - **Memory.** Dense PARITY peaks at 885-909 MB vs 46-69 MB factored (K1). The default granular path (Kb, 5184^2) peaks at 644-654 MB at K4/16.
+  - Per decision as contexts grow: C-rev 93 -> 1316 us (revision pricing); cascade flat 43 -> 72 us.
+  - The old timing_rev numbers (2.3-4.3 ms at N1000, 117-632 us per decision) were most likely measured under load or in Low Power Mode, so the paper now uses round 15 B.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
