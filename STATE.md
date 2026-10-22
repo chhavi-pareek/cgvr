@@ -756,6 +756,12 @@
   - **Memory.** Dense PARITY peaks at 885-909 MB vs 46-69 MB factored (K1). The default granular path (Kb, 5184^2) peaks at 644-654 MB at K4/16.
   - Per decision as contexts grow: C-rev 93 -> 1316 us (revision pricing); cascade flat 43 -> 72 us.
   - The old timing_rev numbers (2.3-4.3 ms at N1000, 117-632 us per decision) were most likely measured under load or in Low Power Mode, so the paper now uses round 15 B.
+- **Round 16 screens (2026-10-22 ~19:40; development only, nothing pre-registered; the user asked what could fix the remaining weaknesses).** Scripts: `bench/logs/aci/scripts/r16_screen.py`, `r16_screen2.py`; logs `bench/logs/r16/`. F+R, factored kernel, Qwen museum (dev pair) N1000/2000 seeds 0-29, Gemma museum N2000 seeds 60-67.
+  - **Ledger on C-rev's ranking** (`value="confidence"`, rev-aware) at cap 10, X 0.5/0.2/0.1, rehearsal 0.2/0: mean drift 6.3-9.5 vs C-rev 2.9-4.0 in the Qwen museum. Neither the ranking nor a smaller calibration share closes the gap; at cap 10 the ledger's mandatory calls do.
+  - **The cap as a dial** (PARITY, and H = confidence ranking, X 0.2, rehearsal 0.2, at cap 10/20/40):
+    - Qwen museum: at cap 40 nothing is held, yet H's drift is 5.44 (PARITY 7.99) vs C-rev 3.95. The calibration and rehearsal shares cost the mean where the cap is slack.
+    - Gemma museum (8 seeds), H at cap 20 vs C-rev: drift 15.96 vs 18.49, stretch p99.9 14.87 vs 20.46, person p99 93.3 vs 103.7, held 0.7 s per agent-h. At cap 40: 13.76 / 16.89 / 95.9.
+    - So where the model is scarce, the ledger on C-rev's ranking beat C-rev on mean, stretch tail and whole-visit tail. Not validated.
 - **Paper after round 15 (2026-10-22 ~19:25; paper folder, backups `review/*.before_r15`):**
   - Authors are now Hemavathy R, Chhavi Pareek and Hitarth Mehra (the teacher asked to remove Manas M N and Chetan M Patil).
   - New Sec. VII "Computational Cost":
