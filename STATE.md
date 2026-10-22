@@ -756,6 +756,16 @@
   - **Memory.** Dense PARITY peaks at 885-909 MB vs 46-69 MB factored (K1). The default granular path (Kb, 5184^2) peaks at 644-654 MB at K4/16.
   - Per decision as contexts grow: C-rev 93 -> 1316 us (revision pricing); cascade flat 43 -> 72 us.
   - The old timing_rev numbers (2.3-4.3 ms at N1000, 117-632 us per decision) were most likely measured under load or in Low Power Mode, so the paper now uses round 15 B.
+- **Paper after round 15 (2026-10-22 ~19:25; paper folder, backups `review/*.before_r15`):**
+  - Authors are now Hemavathy R, Chhavi Pareek and Hitarth Mehra (the teacher asked to remove Manas M N and Chetan M Patil).
+  - New Sec. VII "Computational Cost":
+    - demand: 6.7-14.8 model-s per simulated s;
+    - complexity: Table `tab:complexity` and Eq. `eq:kron`;
+    - measured: Fig. `fig:scale`;
+    - model time vs fidelity: Fig. `fig:compute`.
+  - The old "Cost of Scheduling" was replaced. The abstract was rewritten around the computation (249 words). There is a 4th contribution bullet; intro, conclusion and Discussion scope were updated.
+  - Table analyses moved to the supplement. Supplement Sec. `sec:r15` and Table `tab:r15`; register rows R0, C1-C7, S1, S2.
+  - Build: main 17 pp, supplement 27 pp, 0 errors, 0 undefined. Numbers audit: 2 unmatched (E_max). ICIIPC overlap 1.1-1.4% (title and affiliation).
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
