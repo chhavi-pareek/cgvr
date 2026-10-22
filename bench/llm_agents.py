@@ -44,13 +44,13 @@ import csv
 import numpy as np
 from scipy import stats
 
-from llm import airport_mem, museum, museum_mem, museum_phased, station, station_mem
+from llm import airport_mem, museum, museum_mem, museum_phased, reworded, station, station_mem
 from llm.policy import build_rotations, build_table
 from llm.granular import granular, table as granular_table
 from llm.schedule import Run
 
 # crowd outcomes printed per scenario (Station.outcomes / Museum.outcomes)
-OUTCOMES = {"station": ("boarded", "missed"), "station_mem": ("boarded", "missed"), "airport_mem": ("boarded", "missed"), "museum": ("t50", "inside", "w1"), "museum_mem": ("t50", "inside", "w1"), "museum_phased": ("t50", "inside", "w1")}
+OUTCOMES = {"station": ("boarded", "missed"), "station_mem": ("boarded", "missed"), "airport_mem": ("boarded", "missed"), "museum": ("t50", "inside", "w1"), "museum_mem": ("t50", "inside", "w1"), "museum_phased": ("t50", "inside", "w1"), "museum_reworded": ("t50", "inside", "w1")}
 
 
 def evac_w1(run, ref):
@@ -89,7 +89,7 @@ def main():
                     help="serve every call this many times faster (budget x speed; e.g. batched serving); sensitivity only")
     ap.add_argument("--novel", action="store_true")
     ap.add_argument("--menu", action="store_true", help="add the small model (qwen2.5:1.5b) as a middle option")
-    ap.add_argument("--scenario", choices=("station", "station_mem", "museum", "museum_mem", "museum_phased", "airport_mem"), default="station")
+    ap.add_argument("--scenario", choices=("station", "station_mem", "museum", "museum_mem", "museum_phased", "airport_mem", "museum_reworded"), default="station")
     ap.add_argument("--model", default="qwen2.5:7b")
     ap.add_argument("--rehearse", type=float, default=0.0, help="also run PARITY with this rehearsal share")
     ap.add_argument("--max-wait", nargs="+", type=float, default=[],
@@ -149,6 +149,10 @@ def main():
     ap.add_argument("--count", nargs="+", type=int, default=[], metavar="K",
                     help="post hoc baseline (round 14, with --risk and --strict): also run matched PARITY charging every "
                          "surrogate decision cap / K (K per stretch), with no calibration share")
+    ap.add_argument("--adapt", type=float, default=None, metavar="FLOOR",
+                    help="post hoc (round 16, with --risk, --strict and --revise): also run the ledger on C-rev's ranking with "
+                         "adaptive shares (calibration from FLOOR, rehearsal from 0, scaled by mandatory demand) at each --adapt-cap")
+    ap.add_argument("--adapt-cap", nargs="+", type=float, default=[10.0])
     ap.add_argument("--policies", nargs="+", default=None, help="only these conditions (names as printed)")
     ap.add_argument("--base", default=None, help="the condition every other is compared with, seed by seed (default: the first)")
     ap.add_argument("--granular", type=int, default=1, metavar="K",
@@ -161,7 +165,7 @@ def main():
     ap.add_argument("--order-free", action="store_true",
                     help="reference = the model with the options in a random order (mean over six rotations)")
     a = ap.parse_args()
-    scn = {"museum": museum, "museum_mem": museum_mem, "station_mem": station_mem, "airport_mem": airport_mem, "museum_phased": museum_phased}.get(a.scenario, station)
+    scn = {"museum": museum, "museum_mem": museum_mem, "station_mem": station_mem, "airport_mem": airport_mem, "museum_phased": museum_phased, "museum_reworded": reworded}.get(a.scenario, station)
     conds = [(p, {}) for p in POLICIES]
     if a.rehearse > 0:
         conds.insert(1, (f"parity/reh {a.rehearse:g}", dict(rehearse=a.rehearse)))
@@ -219,6 +223,10 @@ def main():
     if a.count and a.risk and a.strict:
         for k in a.count:
             conds.append((f"parity/count {k} strict{tag}", dict(full, spill=True, debit=True, strict=True, count_cap=k, explore=0.0)))
+    if a.adapt is not None and a.risk and a.strict:
+        for k in a.adapt_cap:
+            conds.append((f"parity/adapt {a.adapt:g} cap {k:g}{tag}", dict(full, spill=True, debit=True, strict=True, value="confidence",
+                                                                           rev_aware=True, adapt=a.adapt, cap=k)))
     if a.oracle and a.risk:
         conds.append((f"parity/oracle strict{tag}", dict(full, spill=True, debit=True, strict=True, oracle=True, explore=0.0)))
     if a.oracle:
@@ -292,7 +300,7 @@ def main():
         runs = {}
         for name, kw in conds:
             pol = "view_lod" if name == "model_lod" else name.split("/")[0]
-            rr = [Run(n, pol, P, lat, seed=s, cap=a.cap, **kw).run(a.seconds) for s in a.seeds]
+            rr = [Run(n, pol, P, lat, seed=s, **{"cap": a.cap, **kw}).run(a.seconds) for s in a.seeds]
             rs = [r.summary() for r in rr]
             if a.csv:
                 for sd, r in zip(a.seeds, rr):
@@ -308,7 +316,7 @@ def main():
                 for r, r0 in zip(rs, rsum):
                     r["w1"] = evac_w1(r, r0)
             if a.csv:
-                rows_out += [dict(scenario=a.scenario, model=a.model, order_free=a.order_free, cap=a.cap, condition=name,
+                rows_out += [dict(scenario=a.scenario, model=a.model, order_free=a.order_free, cap=kw.get("cap", a.cap), condition=name,
                                   n=n, seed=sd, **{k: v for k, v in r.items() if k not in ("curve", "policy", "n")})
                              for sd, r in zip(a.seeds, rs)]
             runs[name] = rs

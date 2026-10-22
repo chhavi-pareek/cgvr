@@ -34,6 +34,9 @@ from .policy import FLOOR, Distilled, Marginal, Pairwise, kl
 from .station import N_ACT
 
 VIEW_PERIOD = 300          # the viewer moves to another zone every five minutes
+REF_CAP = 10.0             # the fixed threshold time over which is also recorded, whatever the run's own cap
+ADAPT_TAU, ADAPT_Q = 30.0, 0.25   # adaptive shares (round 16): smoothing (s) and the mandatory demand, as a share of the
+                                  # budget, at which calibration and rehearsal get their full shares
 FAR_SALIENCE = 0.25
 
 
@@ -206,7 +209,8 @@ class DriftBound:
         self.aci, self.a_t, self.aci_err, self.aci_mode = aci, alpha / 2, [], aci_mode
         self.pred = np.full(self.n_ctx, E_MAX)
         self.G = getattr(scn, "G", None)
-        if kernel == "factored" and bound == "risk" and not novel:
+        # a context space too large for the dense matrix (and not granular) always gets the factored kernel
+        if (kernel == "factored" or (self.n_ctx > 6000 and self.G is None)) and bound == "risk" and not novel:
             # post hoc (round 15): exp(-h/tau) is a product over the context factors of (1 - g) I + g 11^T, g = exp(-1/tau),
             # so the kernel sums over every context take one pass per factor: O(n_ctx F) time and O(n_ctx) memory,
             # never the dense n_ctx^2 matrix (equal to it to rounding; off by default)
@@ -517,7 +521,7 @@ class Run:
                  cal_at_request=True, aci=None, cache=False, fill=False, aci_mode="cal",
                  spill=False, debit=False, tau=0.5, wtau=None, wdecay=None, value="charge", strict=False, strata=False,
                  oracle=False, serve="fwd", serve_local=False, prefetch=None, ahead_value=False, cal_target=0.0, flat=False,
-                 revise=None, rev_aware=False, count_cap=None, kernel="dense"):
+                 revise=None, rev_aware=False, count_cap=None, kernel="dense", adapt=None):
         self.ledger = policy != "parity_nocap"
         policy = "parity" if policy == "parity_nocap" else policy
         self.n, self.policy, self.P, self.cap = n, policy, P, cap
@@ -628,7 +632,7 @@ class Run:
         self.late = 0
         self.rr = 0
         self.stats = dict(llm=0, sur=0, stale=0, stall=0, overrun=0, kl=0.0, kl_view=0.0, dmax=0.0,
-                          over_cap=0, agent_s=0, view_s=0, calib=0, covered=0, stretches=0, overflowed=0, overflowed_unforced=0, stretches_forced=0, est=0, est_miss=0,
+                          over_cap=0, over_ref=0, agent_s=0, view_s=0, calib=0, covered=0, stretches=0, overflowed=0, overflowed_unforced=0, stretches_forced=0, est=0, est_miss=0,
                           small=0, probes=0, rehearsals=0, forced=0, cached=0, fills=0, est_level=0.0, look=0, look_level=0.0, look_miss=0,
                           revised=0, switched=0, rev_delay=0.0, kl_revised=0.0)
         self.dmax_t = []
@@ -647,6 +651,9 @@ class Run:
         # post hoc baseline (round 14): every surrogate decision is charged cap / count_cap, so the ledger allows
         # count_cap of them per stretch -- periodic restoration by counting, with no prediction and no margin
         self.count_cap = count_cap
+        # post hoc (round 16): pay for the guarantee only while it binds. The calibration and rehearsal shares scale with
+        # the ledger's smoothed mandatory demand, from adapt (calibration) and 0 (rehearsal) to their full values
+        self.adapt, self.bind, self.must_n, self.rh_now = adapt, 1.0, 0, rehearse
         self.far = far_salience
         # cache: a decision at a context the model has answered is drawn from that answer (the
         # reference itself, so it drifts 0 and ends the stretch like a model decision), and no
@@ -867,6 +874,7 @@ class Run:
         self.stats["view_s"] += int((self.salience(t) == 1.0).sum())
         self.stats["dmax"] = max(self.stats["dmax"], float(self.D.max()))
         self.stats["over_cap"] += int((self.D > self.cap + 1e-9).sum())
+        self.stats["over_ref"] += int((self.D > REF_CAP + 1e-9).sum())
         self.dmax_t.append(float(self.D.max()))
         self.kl_t.append(self.stats["kl"])
         self.agent_s_t.append(self.stats["agent_s"])
@@ -1069,7 +1077,12 @@ class Run:
             return
         st = self.st
         xs = (self.explore_eff if self.cal_adapt else self.explore) if self.risk else 0.0
-        share = 1 - self.rehearse - xs
+        if self.adapt is not None:
+            self.bind += (1 - np.exp(-1 / ADAPT_TAU)) * (min(1.0, self.must_n / (ADAPT_Q * self.rate)) - self.bind)
+            self.must_n = 0
+            xs = self.adapt + (xs - self.adapt) * self.bind
+            self.rh_now = self.rehearse * self.bind
+        share = 1 - self.rh_now - xs
         self.tokens = min(self.tokens + share * self.rate, 3 * self.rate + 1)
         if self.risk:
             # calibration gets its own slice, which mandatory requests cannot overdraw: else a
@@ -1164,6 +1177,7 @@ class Run:
             # an agent whose ledger cannot take its next surrogate decision is asked for now,
             # even too late to avoid a wait; anyone else only if the reply can arrive in time
             must = (self.L[cand] + e > self._limit(cand, e)) & self.ledger
+            self.must_n += int(must.sum())
             if self.risk and self.cal_adapt:
                 self._size_calibration(cand, xhat, must)
             sal_p = np.ones(len(cand)) if self.flat else self.salience(t)[cand]
@@ -1284,7 +1298,7 @@ class Run:
         crowd goes next, so their replies are bought ahead from a share of the budget: each makes
         the drift there exact and trains the surrogate there. Neighbours are ranked by how many
         people are one factor away from them; the scheduler never learns which change is coming."""
-        self.rtokens = min(self.rtokens + self.rehearse * self.rate, 3 * self.rehearse * self.rate + 1)
+        self.rtokens = min(self.rtokens + self.rh_now * self.rate, 3 * self.rehearse * self.rate + 1)
         if self.rtokens < 1:
             return
         st, scn = self.st, self.scn
@@ -1489,7 +1503,7 @@ class Run:
                     calls_per_s=self.server.calls / max(len(self.dmax_t), 1), kl_per_agent_h=s["kl"] / max(hours, 1e-9),
                     kl_steady_per_agent_h=steady,
                     kl_view_per_agent_h=s["kl_view"] / max(s["view_s"] / 3600.0, 1e-9),
-                    dmax=s["dmax"], over_cap_frac=s["over_cap"] / max(s["agent_s"], 1),
+                    dmax=s["dmax"], over_cap_frac=s["over_cap"] / max(s["agent_s"], 1), over_ref_frac=s["over_ref"] / max(s["agent_s"], 1),
                     stall_per_agent_h=s["stall"] / max(hours, 1e-9), stale=s["stale"], late=self.late,
                     est=s["est"], est_miss_frac=s["est_miss"] / max(s["est"], 1), est_level=s["est_level"] / max(s["est"], 1),
                     look=s["look"], look_level=s["look_level"] / max(s["look"], 1), look_miss_frac=s["look_miss"] / max(s["look"], 1),

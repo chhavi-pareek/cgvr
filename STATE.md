@@ -762,6 +762,17 @@
     - Qwen museum: at cap 40 nothing is held, yet H's drift is 5.44 (PARITY 7.99) vs C-rev 3.95. The calibration and rehearsal shares cost the mean where the cap is slack.
     - Gemma museum (8 seeds), H at cap 20 vs C-rev: drift 15.96 vs 18.49, stretch p99.9 14.87 vs 20.46, person p99 93.3 vs 103.7, held 0.7 s per agent-h. At cap 40: 13.76 / 16.89 / 95.9.
     - So where the model is scarce, the ledger on C-rev's ranking beat C-rev on mean, stretch tail and whole-visit tail. Not validated.
+- **Round 16 mechanism (2026-10-22 ~19:55; the user said "Ok go" to: adaptive shares, reworded prompts, live run).**
+  - **Switches** (off by default; 46 LLM tests pass; a recorded r11 run reproduces 55/55 fields):
+    - `Run(adapt=f)` / bench `--adapt f --adapt-cap k...` gives condition `parity/adapt f cap k`: PARITY strict on C-rev's ranking (`value="confidence"`, rev-aware), with **adaptive shares**.
+      - Each second, b <- b + (1 - e^{-1/30}) (min(1, mandatory candidates / (0.25 budget)) - b), starting at b = 1.
+      - Calibration share f + (X - f) b; rehearsal share rho b.
+      - The constants 30 s and 0.25 are fixed here and not tuned.
+    - Record-only field `over_ref_frac`: time with true stretch drift above 10 nats, whatever the run's cap.
+    - DriftBound uses the factored kernel automatically for n_ctx > 6000 when not granular (no recorded run qualifies).
+    - Bench: per-condition cap; scenario `museum_reworded` (`llm/reworded.py`, round 17).
+  - **Screen** (development, dev pair Qwen museum N1000/N2000, seeds 0-29, F+R, factored kernel): `parity/adapt f cap k` for f in {0.05, 0.1} and k in {10, 20}, against C-rev and PARITY.
+  - **Selection rule, fixed before the screen:** choose the variant with the lowest mean drift averaged over N1000 and N2000, among those whose stretch p99.9 is at most C-rev's at both N. Ties within 2% go to the smaller cap, then the larger floor. If none qualifies, the one with the lowest stretch p99.9. The chosen variant is called PARITY-A and is validated next under pre-registered predictions.
 - **Paper after round 15 (2026-10-22 ~19:25; paper folder, backups `review/*.before_r15`):**
   - Authors are now Hemavathy R, Chhavi Pareek and Hitarth Mehra (the teacher asked to remove Manas M N and Chetan M Patil).
   - New Sec. VII "Computational Cost":

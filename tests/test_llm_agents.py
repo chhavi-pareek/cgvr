@@ -585,3 +585,17 @@ def test_factored_kernel_predicts_as_the_dense_one_and_reproduces_a_run():
     a = Run(300, "parity", P, LAT, seed=3, **kw).run(300).summary()
     b = Run(300, "parity", P, LAT, seed=3, kernel="factored", **kw).run(300).summary()
     assert {k: repr(v) for k, v in a.items()} == {k: repr(v) for k, v in b.items()}
+
+
+def test_adaptive_shares_follow_mandatory_demand_and_are_off_by_default():
+    kw = dict(cache=True, fill=True, bound="risk", alpha=0.2, explore=0.5, prune=True, rehearse=0.2, max_wait=30, strict=True,
+              spill=True, debit=True)
+    a = Run(300, "parity", P, LAT, seed=3, **kw).run(200).summary()
+    b = Run(300, "parity", P, LAT, seed=3, adapt=None, **kw).run(200).summary()
+    assert {k: repr(v) for k, v in a.items()} == {k: repr(v) for k, v in b.items()}
+    assert a["over_ref_frac"] == a["over_cap_frac"]                # the fixed threshold is the default cap
+    r = Run(300, "parity", P, LAT, seed=3, adapt=0.05, cap=40.0, **kw)
+    for t in range(200):
+        r.step(t)
+        assert 0.0 <= r.bind <= 1.0 and 0.0 <= r.rh_now <= 0.2 + 1e-12
+    assert r.bind < 0.5                                             # a loose cap leaves little mandatory demand
