@@ -153,6 +153,8 @@ def main():
     ap.add_argument("--base", default=None, help="the condition every other is compared with, seed by seed (default: the first)")
     ap.add_argument("--granular", type=int, default=1, metavar="K",
                     help="post hoc (round 13): every context gains a factor with K values the model ignores")
+    ap.add_argument("--kernel", choices=("dense", "factored"), default="dense",
+                    help="post hoc (round 15): the charge-prediction kernel applied factor by factor, O(contexts) memory")
     ap.add_argument("--surrogate", choices=("distilled", "marginal", "pairwise"), default="distilled",
                     help="post hoc (round 12): pairwise adds every interaction of two context factors")
     ap.add_argument("--csv", default=None, help="also write one row per run (policy, N, seed, every summary field)")
@@ -252,6 +254,8 @@ def main():
         P, extra = R.mean(0), dict(rotations=R)
     for i, (name, kw) in enumerate(conds):
         conds[i] = (name, dict(kw, scenario=scn, surrogate=a.surrogate, cache=a.cache, fill=a.fill, tau=a.tau, **extra))
+        if a.kernel != "dense":
+            conds[i][1].update(kernel=a.kernel)
         if a.serve != "fwd" or a.prefetch:
             conds[i][1].update(serve=a.serve, prefetch=a.prefetch)
         if a.revise:

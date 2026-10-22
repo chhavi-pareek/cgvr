@@ -174,7 +174,8 @@ class DriftBound:
     # stream is not stationary (the surrogate is still learning and the crowd still spreading in
     # the first minutes), which is where the plain window under-charged.
     def __init__(self, novel=False, bound="worst", alpha=0.1, tau=0.5, delta=0.05, eta=0.25, scn=station,
-                 rotations=False, window=200, aci=None, aci_mode="cal", wtau=None, wdecay=None, strata=False):
+                 rotations=False, window=200, aci=None, aci_mode="cal", wtau=None, wdecay=None, strata=False,
+                 kernel="dense"):
         self.n_ctx = scn.N_CTX
         # order-free reference (rotations): a reply shows the answer under ONE order, the reference
         # is the mean over all six; the charge is a bound that is exact once all six are seen
@@ -205,7 +206,13 @@ class DriftBound:
         self.aci, self.a_t, self.aci_err, self.aci_mode = aci, alpha / 2, [], aci_mode
         self.pred = np.full(self.n_ctx, E_MAX)
         self.G = getattr(scn, "G", None)
-        if self.G and bound == "risk" and not novel:
+        if kernel == "factored" and bound == "risk" and not novel:
+            # post hoc (round 15): exp(-h/tau) is a product over the context factors of (1 - g) I + g 11^T, g = exp(-1/tau),
+            # so the kernel sums over every context take one pass per factor: O(n_ctx F) time and O(n_ctx) memory,
+            # never the dense n_ctx^2 matrix (equal to it to rounding; off by default)
+            self.sizes, self.gam, self.K, self.G = tuple(scn.SIZES), np.exp(-1.0 / tau), None, None
+            assert int(np.prod(self.sizes)) == self.n_ctx
+        elif self.G and bound == "risk" and not novel:
             # round 13, granular scenario: the kernel factorizes over the base context and the ignored factor
             # (weight 1 for the same value, exp(-1/tau) otherwise), so it is never built densely
             bp = np.stack(scn.base.ctx_parts(np.arange(scn.base.N_CTX)), 1)
@@ -269,7 +276,7 @@ class DriftBound:
         """Risk: each context's predicted charge, the kernel average of its neighbours' charges."""
         s = np.fromiter(self.exact.keys(), np.int64)
         if self.K is None:
-            self._predict_granular(s, np.fromiter(self.exact.values(), float))
+            (self._predict_granular if self.G else self._predict_factored)(s, np.fromiter(self.exact.values(), float))
             return
         w = self.K[:, s].sum(1)
         self.pred = np.where(w > 0, self.K[:, s] @ np.fromiter(self.exact.values(), float) / np.maximum(w, 1e-300),
@@ -283,6 +290,20 @@ class DriftBound:
         np.add.at(C, (s // G, s % G), 1.0)
         num = ((1 - g) * (self.Kb @ A) + g * (self.Kb @ A.sum(1))[:, None]).ravel()
         den = ((1 - g) * (self.Kb @ C) + g * (self.Kb @ C.sum(1))[:, None]).ravel()
+        num[s] -= v                                   # a context never predicts itself
+        den[s] -= 1.0
+        self.pred = np.where(den > 1e-10, num / np.maximum(den, 1e-300), E_MAX)
+
+    def _predict_factored(self, s, v):
+        """_predict without the dense kernel: one pass per context factor (the contexts are mixed-radix indices)."""
+        g = self.gam
+        num, den = np.zeros(self.n_ctx), np.zeros(self.n_ctx)
+        num[s], den[s] = v, 1.0
+        num, den = num.reshape(self.sizes), den.reshape(self.sizes)
+        for ax in range(len(self.sizes)):
+            num = (1 - g) * num + g * num.sum(ax, keepdims=True)
+            den = (1 - g) * den + g * den.sum(ax, keepdims=True)
+        num, den = num.ravel(), den.ravel()
         num[s] -= v                                   # a context never predicts itself
         den[s] -= 1.0
         self.pred = np.where(den > 1e-10, num / np.maximum(den, 1e-300), E_MAX)
@@ -496,7 +517,7 @@ class Run:
                  cal_at_request=True, aci=None, cache=False, fill=False, aci_mode="cal",
                  spill=False, debit=False, tau=0.5, wtau=None, wdecay=None, value="charge", strict=False, strata=False,
                  oracle=False, serve="fwd", serve_local=False, prefetch=None, ahead_value=False, cal_target=0.0, flat=False,
-                 revise=None, rev_aware=False, count_cap=None):
+                 revise=None, rev_aware=False, count_cap=None, kernel="dense"):
         self.ledger = policy != "parity_nocap"
         policy = "parity" if policy == "parity_nocap" else policy
         self.n, self.policy, self.P, self.cap = n, policy, P, cap
@@ -530,7 +551,7 @@ class Run:
         self.explore_eff = explore if cal_adapt else None
         self.sur = {"distilled": Distilled, "pairwise": Pairwise}.get(surrogate, Marginal)(scn=self.scn)
         self.drift = DriftBound(novel, bound, alpha, tau=tau, delta=delta, eta=eta, scn=self.scn, wtau=wtau, wdecay=wdecay, strata=strata, rotations=rotations is not None,
-                                aci=aci, aci_mode=aci_mode)
+                                aci=aci, aci_mode=aci_mode, kernel=kernel)
         # post hoc (round 8): the surrogate served sharpened (every policy alike), or sharpened where PARITY's
         # kernel says it pays (serve_local, risk charges only)
         if serve == "sharp":

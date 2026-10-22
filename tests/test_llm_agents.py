@@ -565,3 +565,23 @@ def test_unapply_restores_what_the_action_set_and_keeps_what_the_world_changed_s
     for k in ("zone", "busy_until", "activity", "comp", "mem"):
         assert getattr(st, k)[i] == pre[k]
     assert st.persona[i] != pre["persona"]
+
+
+def test_factored_kernel_predicts_as_the_dense_one_and_reproduces_a_run():
+    from llm import museum_mem
+    from llm.granular import granular
+    rng = np.random.default_rng(1)
+    for scn in (museum_mem, granular(museum_mem, 3)):
+        d, f = DriftBound(bound="risk", scn=scn), DriftBound(bound="risk", scn=scn, kernel="factored")
+        assert f.K is None
+        for n in (1, 40, 2000):
+            s = rng.choice(scn.N_CTX, n, replace=False)
+            d.exact = dict(zip(s.tolist(), rng.uniform(0, E_MAX, n).tolist()))
+            f.exact = dict(d.exact)
+            d._predict(); f._predict()
+            assert np.abs(d.pred - f.pred).max() < 1e-9
+    kw = dict(cache=True, fill=True, bound="risk", alpha=0.2, explore=0.5, prune=True, rehearse=0.2, max_wait=30,
+              strict=True, spill=True, debit=True, revise=60, rev_aware=True)
+    a = Run(300, "parity", P, LAT, seed=3, **kw).run(300).summary()
+    b = Run(300, "parity", P, LAT, seed=3, kernel="factored", **kw).run(300).summary()
+    assert {k: repr(v) for k, v in a.items()} == {k: repr(v) for k, v in b.items()}
