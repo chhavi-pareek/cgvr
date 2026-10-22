@@ -700,6 +700,28 @@
       - overview figure (`make_overview.py`, figs/overview.pdf);
       - SGLang and Autellix refs (verified); graphical-abstract label fix.
     - Build: main 15 pp, supplement 24 pp, 0 errors, 0 undefined. Audit: 2 unmatched (E_max). Overlap: 0.9%.
+- **Round 15 (2026-10-22 ~19:00): computation. The teacher asked the paper to "focus on the computation part"; the user approved the plan ("go go go"). Pre-registered here and committed before any run.**
+  - **Switch** (this commit): `--kernel factored` / `Run(kernel="factored")`. The charge-prediction kernel exp(-h/tau) is a product over the context factors of (1-g)I + g11^T, g = exp(-1/tau), so every context's prediction takes one pass per factor: O(n_ctx F) time and O(n_ctx) memory, with no dense n_ctx^2 matrix. Off by default; 45 LLM tests pass, including equality with the dense kernel and a field-for-field run.
+    - Scratch check: matches dense to 2e-12. A museum prediction takes 0.36 ms vs 465 ms dense at |S| = 2592. 1.3M contexts take 41 ms. Whole PARITY F+R runs reproduce 50/46 fields and use 2.0-2.4x less CPU.
+  - **A. Compute-fidelity sweep.** Model speed x0.25, x0.5, x1, x2, x4 (budget and latency scaled, as `--speed`).
+    - Settings: museum Qwen, museum Gemma, airport Qwen; N = 2000; seeds 30-59.
+    - Configurations: standard (S: cache, fill, strict; policies PARITY, C+r, C, VL, RR) and revision (F+R: plus prefetch 30/60/120, revise 60, rev-aware; plus C-rev). Every job uses `--kernel factored`.
+    - Script: `bench/logs/aci/scripts/r15.sh`, 30 jobs; outputs `bench/logs/ieee/r15/sweep_{S,FR}_{scn}_{model}_x{speed}`.
+  - **B. Scaling** (after A, on an idle machine): `bench/logs/aci/scripts/r15_scale.py` writes `bench/logs/ieee/r15/scale.csv`. Each cell runs in a fresh process: CPU s per simulated s, us per decision, and peak RSS.
+    - (a) N 1000-20000, museum Gemma F+R, 300 s, seeds 0-2: PARITY dense and factored, C-rev, C, RR.
+    - (b) contexts x K = 1, 4, 16, 64, 256 (`granular`; 5184 to 1.3M), N 2000: PARITY factored, plus its default kernel where it fits, C-rev, C.
+  - **Predictions** (paired Wilcoxon by seed, Holm within each prediction, p < 0.01; "best standard baseline" = the S baseline with the lowest mean drift at x1):
+    - **R0:** the x1 reruns with the factored kernel reproduce r8 `val_std` and r11 `val_FR` in these 3 settings field for field.
+    - **C1 (half the model time, mean):** PARITY F+R at x0.5 is not significantly above the best standard baseline at x1 in both museum settings, and is significantly above it in the airport.
+    - **C2 (half the model time, tail):** in the Gemma museum, PARITY F+R at x0.5 keeps agents over the cap significantly less than every standard baseline at x1.
+    - **C3 (model-time factor):** log-linear interpolation of PARITY F+R's mean drift across speeds finds the speed that matches the best standard baseline at x1. It is <= 0.6 in both museum settings and > 1 in the airport.
+    - **C4 (revision's worth in model time):** the same factor for each policy's F+R curve against its own S at x1, over the 15 policy-settings: < 1 in all 15, median <= 0.75.
+    - **C5 (monotone):** no policy's mean drift rises significantly from one speed to the next, in any of the 33 curves.
+    - **C6 (scarce):** at x0.25, PARITY F+R keeps agents over the cap significantly less than every other F+R policy in both museum settings.
+    - **C7 (plentiful):** at x4 the cap is slack (best baseline < 0.05%) in all 6 setting-configurations.
+    - **S1:** per policy, CPU per simulated second grows at most linearly in N (log-log slope <= 1.1 from 1000 to 20000).
+    - **S2:** with the factored kernel, PARITY's peak RSS at 1.3M contexts is < 2 GB, and its CPU per simulated second at K = 256 is within 10x of K = 1.
+    - Without prediction: holds, forced decisions and crowd TV per speed; the all-LLM crowd's model demand (model-seconds per simulated second).
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
