@@ -773,6 +773,27 @@
     - Bench: per-condition cap; scenario `museum_reworded` (`llm/reworded.py`, round 17).
   - **Screen** (development, dev pair Qwen museum N1000/N2000, seeds 0-29, F+R, factored kernel): `parity/adapt f cap k` for f in {0.05, 0.1} and k in {10, 20}, against C-rev and PARITY.
   - **Selection rule, fixed before the screen:** choose the variant with the lowest mean drift averaged over N1000 and N2000, among those whose stretch p99.9 is at most C-rev's at both N. Ties within 2% go to the smaller cap, then the larger floor. If none qualifies, the one with the lowest stretch p99.9. The chosen variant is called PARITY-A and is validated next under pre-registered predictions.
+- **Round 16 screen result and validation pre-registration (2026-10-22 ~20:50).** Screen: `bench/logs/aci/scripts/r16_screen3.py`, log `bench/logs/r16/screen3.log`.
+  - Dev pair, drift / stretch p99.9 / person p99, N1000 then N2000:
+    - C-rev: 2.92/10.53/93.9 and 3.95/12.01/111.2.
+    - PARITY: 7.31/9.99/149.9 and 9.17/10.60/171.1.
+    - f0.05 k10: 5.48/9.97/123.6 and 8.11/10.70/161.4.
+    - f0.05 k20: 3.09/10.09/95.3 and 4.06/12.75/112.5.
+    - f0.1 k10: 5.97/9.93/137.4 and 8.79/10.18/160.1.
+    - f0.1 k20: 3.28/10.69/101.5 and 4.56/12.78/116.5.
+  - **Rule applied:** both k20 variants exceed C-rev's stretch p99.9 at N2000, so they don't qualify. **PARITY-A = `parity/adapt 0.05 cap 10`** (mean 6.80 vs 7.38 for f0.1).
+  - The runner-up at cap 20 (f0.05) also runs in the validation, declared as not selected (prediction A5).
+  - **Validation:** `bench/logs/aci/scripts/r16_val.sh`, outputs `bench/logs/ieee/r16/val_*` and `half_*`.
+    - All 24 settings (3 scenarios x 4 models x N1000/2000), F+R, seeds 120-149 (never run), factored kernel.
+    - Policies: PARITY, C+r, C, VL, RR, C-rev, PARITY-A, A20.
+    - Then x0.5: 12 pairs, N2000, seeds 120-149.
+  - **Predictions** (paired Wilcoxon, Holm within each, p < 0.01; "binds" as in the paper, over 10 nats >= 0.05% for the best baseline with the same configuration; time over the cap = over_ref_frac, above 10 nats):
+    - **A1:** PARITY-A's mean drift is significantly below PARITY's in >= 18 of 24 settings and above in none.
+    - **A2:** at x1, where the cap binds, PARITY-A's time over 10 nats is significantly below the best baseline's (C+r, C, VL, RR, C-rev) in >= half of those settings and above in none.
+    - **A3:** C-rev's mean drift is significantly below PARITY-A's in at most 16 of 24 settings.
+    - **A4:** PARITY-A's person p99 (whole visit) is significantly below PARITY's in >= 12 of 24 and above in none.
+    - **A5 (runner-up, cap 20):** A20's mean drift is not significantly above C-rev's in >= 12 of 24. Its time over 10 nats is not significantly above C-rev's in any of the 24.
+    - **A6 (x0.5):** as A2 for PARITY-A among the x0.5 pairs where the cap binds.
 - **Paper after round 15 (2026-10-22 ~19:25; paper folder, backups `review/*.before_r15`):**
   - Authors are now Hemavathy R, Chhavi Pareek and Hitarth Mehra (the teacher asked to remove Manas M N and Chetan M Patil).
   - New Sec. VII "Computational Cost":
