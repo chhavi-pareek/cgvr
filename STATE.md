@@ -834,6 +834,16 @@
       - `STAGE='test'` runs only the check calls (planned: a T4 test before an A100 full run).
       - `STAGE='full'` reruns the check on its own GPU and stops before the styles if it fails. The notebook embeds the Mac's 472 answers per model for this.
       - `r17_colab.py <GPU folder>` gives the verdict of record.
+    - **T4 test (23:00; `bench/logs/ieee/r17/colab/results/Tesla_T4`, outliers in `t4_qwen_outliers.txt`):**
+      - Qwen FAILS: mean TV 0.0209, median 0.0000, p99 0.345, max 0.576; top action same 98.1%. TV > 0.1 at 33 of 472.
+      - Gemma passes: mean TV 0.0068, median 0.0001, p99 0.121, max 0.221; top action same 98.9%.
+      - The Mac, asked again now, reproduces its own table exactly at the 8 worst Qwen situations (TV 0.000). So the difference is the CUDA back end, not a stale table.
+      - The digests and the Ollama version matched. Median call on the T4: 336 ms Qwen, 446 ms Gemma.
+    - **Decision (before any A100 answer):**
+      - Qwen is built on the Mac as the rule says. It is not tried on another GPU, which would be shopping for a pass.
+      - Gemma runs on an A100 (notebook `MODELS=['gemma2:9b']`; a model that fails its check is skipped).
+      - If the A100's own Gemma check fails, the Mac builds Gemma too.
+      - Report the back-end sensitivity: the "model" is weights plus back end, and Qwen's answers move on CUDA.
 - **Paper after round 15 (2026-10-22 ~19:25; paper folder, backups `review/*.before_r15`):**
   - Authors are now Hemavathy R, Chhavi Pareek and Hitarth Mehra (the teacher asked to remove Manas M N and Chetan M Patil).
   - New Sec. VII "Computational Cost":
