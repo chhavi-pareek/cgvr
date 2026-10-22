@@ -794,6 +794,22 @@
     - **A4:** PARITY-A's person p99 (whole visit) is significantly below PARITY's in >= 12 of 24 and above in none.
     - **A5 (runner-up, cap 20):** A20's mean drift is not significantly above C-rev's in >= 12 of 24. Its time over 10 nats is not significantly above C-rev's in any of the 24.
     - **A6 (x0.5):** as A2 for PARITY-A among the x0.5 pairs where the cap binds.
+- **Round 16 validation results (2026-10-23 00:00; seeds 120-149, 36 jobs; `make_tables.r16_summary()` -> `bench/logs/ieee/r16/summary.txt`).**
+  - **A1 fails:** PARITY-A's mean drift is below PARITY's in 11 of 24 settings (needed >= 18), above in none; median ratio 0.92.
+  - **A2 holds:** the cap binds in 2 settings (Gemma museum). PARITY-A is lower in both: 0.074% vs RR 0.209%, and 0.161% vs C+r 0.312%.
+  - **A3 holds:** C-rev's mean is below PARITY-A's in 15 (needed <= 16; it is below PARITY's in 20), above in none. Median PARITY-A / C-rev 1.31.
+  - **A4 fails:** person p99 below PARITY in 10 (needed >= 12), above in none. Against C-rev: below in 1, above in 12.
+  - **A5 fails:** cap 20 against C-rev on mean drift: above in 13, below in 3 (median ratio 1.10); over 10 nats above in 1.
+  - **A6 fails:** at x0.5 the cap binds in 7. PARITY-A is lower in 1 (Gemma museum, 1.82% vs C+r 2.85%) and higher in 2 (airport Qwen 0.164% vs C-rev 0.091%; airport Mistral 0.194% vs 0.113%).
+  - **PARITY on the same seeds:**
+    - At x1 it wins both binding settings (p 3e-5 and 5e-7).
+    - At x0.5 it loses the airport Qwen and Mistral to C-rev (0.196% vs 0.091%, 0.230% vs 0.113%). This replicates on fresh seeds what the paper already reports.
+  - **Reading:** adaptive shares are a modest improvement that never hurts. They lower mean drift by a median 8%, lower person p99 in 10 settings, and keep the binding-tail win at x1. They do not close C-rev's lead on the mean, and holds are similar or longer (airport Mistral N2000: 88.5 vs 75.9 s per agent-hour).
+  - **Plan:** PARITY-A goes to robustness and the supplement as a variant that was tested and fell short (A1 failed), not to Method/Results. The paper's mechanism stays PARITY.
+- **Qwen table build paused (the user, 2026-10-22 ~23:30: "once r16 is done, don't run the qwen yet, I'll run it tomorrow").**
+  - `r17_pause_after_r16.sh` stops `r17_tables.py` 30 s after the first checkpoint following round 16, backs it up to `bench/logs/ieee/r17/qwen_part_backup.npz` and logs to `r17/pause.log`.
+  - The chain was stopped (23:30). Tomorrow: resume `r17_tables.py` (it resumes from the checkpoint and skips Gemma if its table is installed), then relaunch `r17_r18_chain2.sh`.
+  - Gemma's table comes from Colab; install with `r17_colab.py <GPU folder> --install`.
 - **Round 17, reworded prompts (pre-registered 2026-10-22 ~21:00, before any run; tables being built since 20:40).**
   - **Scenario:** `llm/reworded.py`, the museum with memory with a 4th factor, the wording style, drawn per person. Style 0 is the paper's prompt word for word; styles 1-3 are a plain paraphrase, terse notes and the second person. 20736 contexts. Unlike `granular`, the model's answers may differ by style.
   - **Tables:** `bench/logs/aci/scripts/r17_tables.py` (Qwen then Gemma, style 0 copied from the museum_mem tables), log `bench/logs/ieee/r17/tables.log`.
