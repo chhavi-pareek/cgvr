@@ -202,6 +202,19 @@
     - Check: palace-street mean |fov - raw| for parity 0.0000 (fov and raw differ by 0.00003 in every cell). The 3 m camera did not move the image differences off the screen centre, so palace-street did not test the eye model either. At T*14 and T*20 every policy renders the same image there (quality_image 0.856975), so the budget does not bind.
     - Plaza by cell (eye minus parity, mean of 6 seeds), fov / raw: T*10 +0.028 / -0.005, T*14 -0.026 / -0.062, T*20 +0.005 / -0.004. Without hysteresis: -0.055 / -0.092, -0.085 / -0.120, +0.001 / -0.013. Hysteresis is better than none on the image judges at every plaza target, but neither beats plain parity.
     - **Verdict after two pre-registered rounds:** perceptual view salience shows no measured gain over parity's area salience in this bench, on either judge. Kept in the code, off by default. For the course project it is reported as a negative result, not as an improvement. No round 3 without the user asking.
+- **Course demo for Hemavathy R (2026-10-23 ~23:10; user: "go ahead with all three").** The user recalls promising a keyboard-movable camera, better rendering and a benchmark comparison.
+  - Built (16f7f32, compiled, SMOKE PASS):
+    - free camera in `Director.cs` (F toggles; WASD, Q/E, right-drag or arrows, Shift x4, wheel speed; P pause, C colour, H hide). Both panels share the flown view in compare; MassLOD's (x, z, yaw) and PARITY's view-projection follow it.
+    - `Hud.cs` scoreboard: frame cost (crowd step + draw submit, ~1 s mean), worst drift, agents over the cap now and agent-time over it (Dmeas > cap, both sides alike), pops.
+    - `BenchmarkRunner` table on screen.
+  - **Benchmark for the slide (expectations recorded before the runs):** `bench/logs/aci/scripts/demo_bench.sh`.
+    - ParityFrameBench, N 8000 overlapped, plaza and palace (its own camera), seeds 11-13 (never run).
+    - MassLOD at cap scales 0.25-8; PARITY at targets 6/8/10/14/20 ms.
+    - Outputs `bench/logs/demo_bench/`.
+  - Expectations:
+    - **D1:** at MassLOD's own p95 frame time, PARITY's quality_image (interpolated on its curve, mean of seeds) is higher in both scenes.
+    - **D2:** PARITY's worst_over_cap <= 1 in every cell; MassLOD's > 1 in every cell.
+  - Caveat to state with it: earlier runs found a render-only knapsack (knapsack_fullsim) beats PARITY on per-frame image where the budget has room. It is not in this comparison, which is against UE5-style MassLOD as the course page states.
 - **IEEE Access paper on the LLM drift cap (2026-10-13; patent parked, Palace out of the paper, ICIIPC skipped; LOCAL ONLY).**
   - **Threat found.** Station has 576 contexts and museum 648, against 700-2300 model calls per run. With a reply cache for every policy (`Run(cache=True)`: a decision at an answered context is drawn from the cached reply, ends the stretch, and nobody asks again), 87-99% of decisions are cached and every policy ties.
   - **Fix: per-person memory in the prompt.**
