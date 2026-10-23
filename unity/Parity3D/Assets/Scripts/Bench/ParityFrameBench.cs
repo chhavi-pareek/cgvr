@@ -31,6 +31,9 @@ public static class ParityFrameBench
     // -eye-vfov D: the vertical angle the screen spans at the viewer's eye, for parity_eye and the
     // foveated image judge; 28 is a 24-inch 16:9 monitor at 60 cm, 0 the camera's own (a headset)
     static readonly float EyeVfov = Arg("-eye-vfov") is string ev ? float.Parse(ev, CultureInfo.InvariantCulture) : 28f;
+    // -cam-height H: the orbiting camera at H metres instead of the scene's own height (3: a raised
+    // street-level view, where the crowd spreads across the screen instead of sitting at its centre)
+    static readonly float CamHeight = Arg("-cam-height") is string ch ? float.Parse(ch, CultureInfo.InvariantCulture) : -1f;
 
     public sealed class Profile
     {
@@ -217,7 +220,7 @@ public static class ParityFrameBench
                                         "parity_sw0_vs0.1", "parity_sw0_vs0.05", "parity_sw0_vs0.02", "parity_area_sw0_vs0.1",
                                         "parity_refill120", "parity_refill60", "parity_refill30",
                                         "parity_rawview", "parity_sw0_rawview", "parity_quantile",
-                                        "parity_stepprice", "parity_ssw0", "parity_ssw0.2", "parity_eye" })
+                                        "parity_stepprice", "parity_ssw0", "parity_ssw0.2", "parity_eye", "parity_eye_nohys" })
                 foreach (var k in targets) cells.Add((abl, Policy.Parity, k));
         // -policies a,b: only these
         if (Arg("-policies") is string only_) cells.RemoveAll(c => Array.IndexOf(only_.Split(','), c.name) < 0);
@@ -377,6 +380,7 @@ public static class ParityFrameBench
                     if (name.Contains("_area")) w.Occlusion = false;
                     // _eye: view salience scaled by what the eye resolves (Sim/Perception.cs)
                     if (name.Contains("_eye")) { w.Perceptual = true; w.Eyes[0].VfovDeg = EyeVfov; w.Eyes[0].HeightPx = shot.height; }
+                    if (name.Contains("_nohys")) w.Eyes[0].Band = 1f;
                 }
                 bool scaler = name.EndsWith("_scaler");
                 if (options != null && (name.Contains("_b") || name.Contains("_opt") || scaler))
@@ -581,7 +585,7 @@ public static class ParityFrameBench
         float ang = t * Mathf.PI * 2f;
         xz = new Vector2(s.Focus.x + r * Mathf.Cos(ang), s.Focus.y + r * Mathf.Sin(ang));
         var look = new Vector3(s.Focus.x, 1.2f, s.Focus.y);
-        c.transform.position = new Vector3(xz.x, s.CamHeight, xz.y);
+        c.transform.position = new Vector3(xz.x, CamHeight > 0f ? CamHeight : s.CamHeight, xz.y);
         c.transform.LookAt(look);
         c.fieldOfView = 55f;
         yaw = Mathf.Atan2(look.z - xz.y, look.x - xz.x);

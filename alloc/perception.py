@@ -86,6 +86,16 @@ def perceptual_salience(area_sal, ndc, prev_ndc, dt, ex, ey, height_px, gaze=(0.
     return np.asarray(area_sal, np.float64) * eye_weight(ecc, vel, px_per_degree(height_px, ey))
 
 
+def hold(rho, held, band=2.0):
+    """Hysteresis on the weight: the held value moves to rho only when rho leaves [held / band,
+    held * band] (NaN: nothing held yet). Under a moving camera rho drifts every frame, and steeply
+    in the periphery; held, an agent's salience changes in steps instead, and the allocator stops
+    re-deciding it every frame. band 1 follows rho exactly."""
+    held = np.asarray(held, np.float64)
+    move = np.isnan(held) | (rho > held * band) | (rho < held / band)
+    return np.where(move, rho, held)
+
+
 def pixel_weights(width, height, ex, ey, gaze=(0.0, 0.0)):
     """rho of a still image at every pixel, (height, width): the foveated image judge's weights."""
     x = (np.arange(width) + 0.5) / width * 2 - 1

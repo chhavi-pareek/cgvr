@@ -1,7 +1,7 @@
 """The perceptual weight on the visual axes (alloc/perception.py, Sim/Perception.cs)."""
 import numpy as np
 
-from alloc.perception import (acuity, angle_deg, eye_projection, eye_weight, g_velocity, m_eccentricity,
+from alloc.perception import (acuity, angle_deg, eye_projection, eye_weight, g_velocity, hold, m_eccentricity,
                               perceptual_salience, pixel_weights, px_per_degree, rays)
 
 EX, EY = eye_projection(28.0, 16 / 9)          # a 24-inch 16:9 monitor at 60 cm
@@ -50,3 +50,11 @@ def test_coarse_display_resolves_everything():
     assert (pixel_weights(64, 36, EX, EY) == 1.0).all()
     w = pixel_weights(192, 108, *eye_projection(90.0, 16 / 9))
     assert w.max() == 1.0 and w[54, 96] == 1.0
+
+
+def test_hold_moves_in_steps():
+    h = hold(np.array([0.5, 0.5]), np.array([np.nan, 0.6]))
+    assert np.allclose(h, [0.5, 0.6])
+    assert np.allclose(hold(np.array([0.29, 1.21]), np.array([0.6, 0.6])), [0.29, 1.21])
+    assert np.allclose(hold(np.array([0.31, 1.19]), np.array([0.6, 0.6])), [0.6, 0.6])
+    assert np.allclose(hold(np.array([0.31, 1.19]), np.array([0.6, 0.6]), band=1.0), [0.31, 1.19])

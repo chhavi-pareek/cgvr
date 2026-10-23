@@ -68,14 +68,20 @@ namespace Parity
         public float HeightPx = 1080f;
         /// <summary>Height above the ground of the point taken as an agent's image (mid-figure).</summary>
         public float Centre = 0.9f;
+        /// <summary>Hysteresis (alloc/perception.py hold): an agent's weight moves only when the
+        /// eye model's leaves [held / Band, held * Band]; 1 follows it every frame. Followed every
+        /// frame under an orbiting camera, the steep peripheral falloff re-ranked agents faster than
+        /// projected area does, and view-tier switches rose (STATE, round 1 of this bench).</summary>
+        public float Band = 2f;
         Vector3[] prev;
         bool[] had;
+        float[] held;
 
         /// <summary>Scale each agent's view salience by the share of its detail this eye resolves,
         /// the agent seen through view-projection vp; dt is the time since the last call.</summary>
         public void Scale(float[] sal, Vector2[] pos, int n, Matrix4x4 vp, float projX, float projY, float dt)
         {
-            if (prev == null || prev.Length < n) { prev = new Vector3[n]; had = new bool[n]; }
+            if (prev == null || prev.Length < n) { prev = new Vector3[n]; had = new bool[n]; held = new float[n]; }
             var eye = Perception.EyeProjection(projX, projY, VfovDeg);
             var g = Perception.Ray(Gaze.x, Gaze.y, eye.x, eye.y);
             float ppd = Perception.PxPerDegree(HeightPx, eye.y);
@@ -87,9 +93,12 @@ namespace Parity
                 if (w <= 0.1f) { had[i] = false; continue; }
                 float x = (vp.m00 * px + vp.m02 * pz + vp.m03 + cx) / w, y = (vp.m10 * px + vp.m12 * pz + vp.m13 + cy) / w;
                 var r = Perception.Ray(x, y, eye.x, eye.y);
-                float vel = had[i] ? Perception.AngleDeg(r, prev[i]) / dt : 0f;
+                bool fresh = !had[i];
+                float vel = fresh ? 0f : Perception.AngleDeg(r, prev[i]) / dt;
                 prev[i] = r; had[i] = true;
-                if (sal[i] > 0f) sal[i] *= Perception.Weight(Perception.AngleDeg(r, g), vel, ppd);
+                float rho = Perception.Weight(Perception.AngleDeg(r, g), vel, ppd);
+                if (fresh || rho > held[i] * Band || rho < held[i] / Band) held[i] = rho;
+                if (sal[i] > 0f) sal[i] *= held[i];
             }
         }
     }
