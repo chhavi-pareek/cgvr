@@ -920,6 +920,13 @@
   - The old "Cost of Scheduling" was replaced. The abstract was rewritten around the computation (249 words). There is a 4th contribution bullet; intro, conclusion and Discussion scope were updated.
   - Table analyses moved to the supplement. Supplement Sec. `sec:r15` and Table `tab:r15`; register rows R0, C1-C7, S1, S2.
   - Build: main 17 pp, supplement 27 pp, 0 errors, 0 undefined. Numbers audit: 2 unmatched (E_max). ICIIPC overlap 1.1-1.4% (title and affiliation).
+- **Paper after rounds 16-18 (2026-10-23 ~22:45; user: "go"; backups `review/*.before_r16`):**
+  - `make_tables.py`: `r16_table` (Table S34, every setting of the PARITY-A validation), `r18_table` (live vs simulated), both written by `main()` with `r17_table`; `r17_summary` prints a post hoc PARITY / PARITY-A vs C-rev mean-drift test. Summary regenerated (`review/make_tables_summary.txt`; lines outside rounds 15-18 unchanged).
+  - Main, Robustness: the count is now 8 predicted checks + 1 without, 25 outcomes, 14 held, 11 failed. New paragraphs: Reworded prompts (W0-W3, the T4 back-end rule and Qwen's failure), An adaptive ledger (A1-A6, W3; PARITY stays the recommended system), A live model (L2-L5).
+  - Main, other: a pointer to the live run in Models; Discussion adds reworded prompts to the binding regimes, a decision-guidance sentence (Gemma reworded: C-rev 1.21-1.25x PARITY's mean drift and 2.1-2.5x its time over the cap), the back-end limitation, and four fixed wordings vs open text; intro and conclusion each get one sentence.
+  - Abstract: 249 words. Adds "A three-hour live run matched simulated drift within 1--24%". "We propose two mechanisms" dropped, with "Our speculative revision" instead.
+  - Supplement: three paragraphs in Sec. `sec:r12` (PARITY-A's definition and shares formula, the selection rule, A1-A6; the wording styles, W0-W3, the GPU acceptance rule with commits 033006a/135352a; the live server, L2-L5), Tables S34-S36, 4 analyses rows, 14 register rows.
+  - Build: main 18 pp, supplement 29 pp, 0 errors, 0 undefined refs; the overfull boxes are the template's, as before. Numbers audit: 8 unmatched: E_max x2; the T4 check numbers (0.0068, 98.1, 0.0061, 99.4), checked by hand against `bench/logs/ieee/r17/colab/check_Tesla_T4_full.txt`; and the 1.21-1.25 ratio, computed from 45.25/37.35 and 50.54/40.32. ICIIPC overlap 0.1-0.4%.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
