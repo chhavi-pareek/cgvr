@@ -62,6 +62,11 @@ namespace Parity
             float w = Screen.width, h = Screen.height, half = w * 0.5f;
 
             Box(new Rect(half - 1, 0, 2, h), new Color(0, 0, 0, 0.55f));
+            if (!d.ShowHud)
+            {
+                GUI.Label(new Rect(12, h - line - 8, 400, line), "H: show the panels", small);
+                return;
+            }
             Panels(d, half);
             float ch = 9 * line + 4 * 26 + 2 * pad + 52;
             float cw = Mathf.Min(380, half - 24);
@@ -70,11 +75,64 @@ namespace Parity
             float x0 = Mathf.Max(half - 270, 12 + cw + 10), x1 = Mathf.Min(half + 270, w - TraceW - 44);
             if (x1 - x0 > 220)
             {
-                var t = new Rect(x0, h - 30, x1 - x0, 24);
+                var t = new Rect(x0, h - 48, x1 - x0, 42);
                 Box(t, Panel);
                 GUI.Label(new Rect(t.x + pad, t.y + 3, t.width - 2 * pad, line + 2),
                           $"{d.Spec.Title}   |   {d.Agents} agents per side   |   same seed, camera and set", small);
+                GUI.Label(new Rect(t.x + pad, t.y + 3 + line, t.width - 2 * pad, line + 2), d.FreeCam
+                              ? "flying: WASD move, Q/E down/up, right-drag or arrows look, Shift fast, wheel speed, F orbit"
+                              : "F fly the camera   P pause   C colour   H hide panels", small);
+                if (!d.CoOp) Scoreboard(new Rect(x0, h - 54 - (7 * line + 2 * pad), x1 - x0, 7 * line + 2 * pad), d);
             }
+            var bm = BenchmarkRunner.Instance;
+            if (bm != null && bm.ShowResults && bm.Rows.Count > 0) Results(bm, w, h);
+        }
+
+        /// <summary>The two policies side by side on the numbers the comparison is about.</summary>
+        void Scoreboard(Rect r, Director d)
+        {
+            Box(r, Panel);
+            float x = r.x + pad, y = r.y + pad, cw = (r.width - 2 * pad) * 0.25f;
+            void Cells(string a, string b, string c, Color cb, Color cp)
+            {
+                GUI.Label(new Rect(x, y, 2 * cw, line), a, small);
+                var prev = mono.normal.textColor;
+                mono.normal.textColor = cb;
+                GUI.Label(new Rect(x + 2 * cw, y, cw, line), b, mono);
+                mono.normal.textColor = cp;
+                GUI.Label(new Rect(x + 3 * cw, y, cw, line), c, mono);
+                mono.normal.textColor = prev;
+                y += line;
+            }
+            var white = mono.normal.textColor;
+            Cells("head to head, live", "MassLOD", "PARITY", ColBase, ColPar);
+            Cells("crowd step + draw, 1 s mean", $"{d.BaseFrameMs,6:F2} ms", $"{d.ParFrameMs,6:F2} ms", white, white);
+            Cells($"worst drift now (cap {d.Cap:F1})", $"{d.Base.MaxDivergence(),6:F1}", $"{d.Par.MaxDivergence(),6:F2}", white, white);
+            Cells("agents over the cap now", $"{d.BaseOverNow,6}", $"{d.ParOverNow,6}",
+                  d.BaseOverNow > 0 ? ColBase : ColCap, d.ParOverNow > 0 ? Color.red : ColCap);
+            Cells("agent-time over the cap", $"{100 * d.BaseOverShare,5:F1}%", $"{100 * d.ParOverShare,5:F1}%", white, white);
+            Cells("visible pops per agent-minute", $"{d.Base.Pops[0].PerAgentMinute,6:F1}", $"{d.Par.Pops[0].PerAgentMinute,6:F1}",
+                  white, white);
+            GUI.Label(new Rect(x, y, r.width - 2 * pad, line),
+                      d.Budget == BudgetMode.Matched ? "PARITY spends what MassLOD spends, every frame" : "budget not matched: see bud", small);
+        }
+
+        /// <summary>The benchmark sweep's table, as the CSV holds it.</summary>
+        void Results(BenchmarkRunner bm, float w, float h)
+        {
+            float rw = Mathf.Min(760, w - 40), rh = (bm.Rows.Count + 5) * line + 2 * pad + 26;
+            var r = new Rect((w - rw) * 0.5f, (h - rh) * 0.45f, rw, rh);
+            Box(r, new Color(0.03f, 0.04f, 0.06f, 0.96f));
+            float x = r.x + pad, y = r.y + pad;
+            Title(r, "benchmark sweep: MassLOD against PARITY", Color.white);
+            y += line + 6;
+            GUI.Label(new Rect(x, y, rw - 2 * pad, line), bm.Note, small); y += line + 4;
+            string hdr = "agents   step ms MassLOD  PARITY   alloc ms   budget met   worst drift MassLOD  PARITY";
+            GUI.Label(new Rect(x, y, rw - 2 * pad, line), hdr, mono); y += line;
+            foreach (var row in bm.Rows) { GUI.Label(new Rect(x, y, rw - 2 * pad, line), row, mono); y += line; }
+            y += 4;
+            GUI.Label(new Rect(x, y, rw - 2 * pad - 90, line), "written to " + bm.LastPath, small);
+            if (GUI.Button(new Rect(r.xMax - pad - 80, r.yMax - pad - 22, 80, 22), "close")) bm.ShowResults = false;
         }
 
         void Panels(Director d, float half)
@@ -224,7 +282,11 @@ namespace Parity
 
             float bw2 = (w - 18) / 4f;
             if (GUI.Button(new Rect(x, y, bw2, 22), d.Paused ? "resume" : "pause")) d.Paused = !d.Paused;
-            if (GUI.Button(new Rect(x + bw2 + 6, y, bw2, 22), d.Orbit ? "hold cam" : "orbit")) d.Orbit = !d.Orbit;
+            if (GUI.Button(new Rect(x + bw2 + 6, y, bw2, 22), d.FreeCam ? "orbit (F)" : d.Orbit ? "hold cam" : "orbit"))
+            {
+                if (d.FreeCam) { d.SetFreeCam(false); d.Orbit = true; }
+                else d.Orbit = !d.Orbit;
+            }
             if (GUI.Button(new Rect(x + 2 * (bw2 + 6), y, bw2, 22), LookName(d.Look)))
                 d.Look = (Look)(((int)d.Look + 1) % 3);
             string[] bud = { "bud: match", "bud: %", "bud: ms" };

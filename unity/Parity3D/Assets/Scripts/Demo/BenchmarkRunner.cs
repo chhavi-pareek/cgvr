@@ -22,6 +22,10 @@ namespace Parity
         public int MeasureFrames = 240;
         public bool Running { get; private set; }
         public string Progress { get; private set; } = "";
+        /// <summary>The last sweep, one formatted line per crowd size, for the HUD's table.</summary>
+        public readonly List<string> Rows = new List<string>();
+        public bool ShowResults;
+        public string LastPath = "", Note = "";
 
         // static fields are cleared by a domain reload, so re-register on enable too
         void Awake() { Instance = this; }
@@ -51,6 +55,11 @@ namespace Parity
                           "budget_met_frac,kl_max_end,restorations,beh0,beh1,beh2,beh3");
             var table = d.AllocTable;
             bool matched = d.Budget == BudgetMode.Matched;
+            Rows.Clear();
+            ShowResults = false;
+            Note = $"{d.Spec.Title}: crowd simulation only, rendering off; same seed and camera path; " +
+                   (matched ? "PARITY's budget is MassLOD's spend, frame by frame" : "budget not matched") +
+                   $"; {WarmupFrames} + {MeasureFrames} frames per size";
             foreach (int n in Sizes)
             {
                 Progress = $"N={n}";
@@ -93,6 +102,8 @@ namespace Parity
                     // of the crowd step itself, so yielding between frames does not bias it
                     if ((f & 15) == 0) yield return null;
                 }
+                Rows.Add($"{n,6}   {Mean(acc[0].Step),15:F2}  {Mean(acc[1].Step),6:F2}   {Mean(acc[1].Alloc),8:F2}   " +
+                         $"{100f * acc[1].Met / MeasureFrames,9:F0}%   {worlds[0].MaxDivergence(),19:F1}  {worlds[1].MaxDivergence(),6:F2}");
                 for (int k = 0; k < 2; k++)
                 {
                     var w = worlds[k];
@@ -117,6 +128,8 @@ namespace Parity
             string path = System.IO.Path.Combine(Application.persistentDataPath, file);
             System.IO.File.WriteAllText(path, sb.ToString());
             Debug.Log("PARITY benchmark written to " + path + "\n" + sb);
+            LastPath = path;
+            ShowResults = true;
             Progress = "";
             Running = false;
             d.Paused = wasPaused;

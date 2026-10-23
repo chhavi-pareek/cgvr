@@ -7,6 +7,7 @@
 // ticket queue, and the evacuation corridor with its one door. Each has its own measured
 // rates, its own cap and its own calibrated costs, so switching set re-derives all of them.
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
 namespace Parity
@@ -44,6 +45,15 @@ namespace Parity
         public float Cap = (float)(300.0 * ParityTable.PlazaESur);   // 3.969, as sim/tiered.py builds it
         public bool Orbit = true;
         public float OrbitSeconds = 40f;
+        /// <summary>Flown from the keyboard (F): WASD, Q/E down and up, right-drag or the arrow keys
+        /// to look, Shift for speed, the wheel for the base speed. In compare both panels share the
+        /// view, so the two policies still see the same thing; MassLOD's bands and frustum and
+        /// PARITY's view salience both follow it.</summary>
+        public bool FreeCam;
+        public float FlySpeed = 12f;
+        public bool ShowHud = true;
+        Vector3 freePos;
+        float freeYaw, freePitch;
         public Look Look = Look.Natural;
         public bool Shadows = true;
         /// <summary>Two saliences (alloc/factored.py): behaviour by significance, meshes and
@@ -74,6 +84,15 @@ namespace Parity
         float orbitT;
         float lastBaseMs, lastParMs;
         public float RenderBaseMs, RenderParMs;
+
+        // the scoreboard: frame cost smoothed over about a second, agents over the cap now, and
+        // the share of agent-frames over it since the crowd was built or the cap moved
+        public float BaseFrameMs, ParFrameMs;
+        public int BaseOverNow, ParOverNow;
+        long baseOverSum, parOverSum, overSeen;
+        float overCap = -1f;
+        public float BaseOverShare => overSeen > 0 ? baseOverSum / (float)overSeen : 0f;
+        public float ParOverShare => overSeen > 0 ? parOverSum / (float)overSeen : 0f;
 
         public float[] TraceBase = new float[600];
         public float[] TracePar = new float[600];
@@ -219,6 +238,7 @@ namespace Parity
             System.Array.Clear(TraceOne, 0, TraceOne.Length);
             Par.Tracked = Agents / 2;
             TraceHead = 0;
+            overCap = -1f;
         }
 
         void SwitchScene(SceneKind k)
@@ -232,6 +252,7 @@ namespace Parity
             Agents = Spec.DefaultAgents;
             Cap = Spec.Cap;
             orbitT = 0f;
+            FreeCam = false;   // a new set: back on its orbit, from where F flies again
             EnsureBuilt();
         }
 
@@ -292,6 +313,79 @@ namespace Parity
             yaw = Mathf.Atan2(look.z - camXZ.y, look.x - camXZ.x);
         }
 
+        public void SetFreeCam(bool on)
+        {
+            FreeCam = on;
+            if (!on || CamL == null) return;
+            freePos = CamL.transform.position;
+            var e = CamL.transform.eulerAngles;
+            freeYaw = e.y;
+            freePitch = e.x > 180f ? e.x - 360f : e.x;
+        }
+
+        void Keys()
+        {
+            var kb = Keyboard.current;
+            if (kb == null) return;
+            if (kb.fKey.wasPressedThisFrame) SetFreeCam(!FreeCam);
+            if (kb.pKey.wasPressedThisFrame) Paused = !Paused;
+            if (kb.hKey.wasPressedThisFrame) ShowHud = !ShowHud;
+            if (kb.cKey.wasPressedThisFrame) Look = (Look)(((int)Look + 1) % 3);
+        }
+
+        void Fly(float dt)
+        {
+            var kb = Keyboard.current;
+            var mouse = Mouse.current;
+            if (kb == null) return;
+            float turn = 70f * dt;
+            if (kb.leftArrowKey.isPressed) freeYaw -= turn;
+            if (kb.rightArrowKey.isPressed) freeYaw += turn;
+            if (kb.upArrowKey.isPressed) freePitch -= turn;
+            if (kb.downArrowKey.isPressed) freePitch += turn;
+            if (mouse != null)
+            {
+                if (mouse.rightButton.isPressed)
+                {
+                    var md = mouse.delta.ReadValue();
+                    freeYaw += 0.15f * md.x;
+                    freePitch -= 0.15f * md.y;
+                }
+                float wheel = mouse.scroll.ReadValue().y;
+                if (wheel != 0f) FlySpeed = Mathf.Clamp(FlySpeed * (wheel > 0f ? 1.15f : 1f / 1.15f), 1f, 200f);
+            }
+            freePitch = Mathf.Clamp(freePitch, -85f, 85f);
+            var rot = Quaternion.Euler(freePitch, freeYaw, 0f);
+            var flat = Quaternion.Euler(0f, freeYaw, 0f);
+            var move = Vector3.zero;
+            if (kb.wKey.isPressed) move += flat * Vector3.forward;
+            if (kb.sKey.isPressed) move -= flat * Vector3.forward;
+            if (kb.dKey.isPressed) move += rot * Vector3.right;
+            if (kb.aKey.isPressed) move -= rot * Vector3.right;
+            if (kb.eKey.isPressed) move += Vector3.up;
+            if (kb.qKey.isPressed) move -= Vector3.up;
+            float speed = FlySpeed * (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed ? 4f : 1f);
+            freePos += move * (speed * dt);
+            freePos.y = Mathf.Clamp(freePos.y, 1f, 600f);
+        }
+
+        /// <summary>The flown view; the LOD camera is its ground position and the heading of its
+        /// view, as Place gives for the orbit.</summary>
+        void PlaceFree(Camera c, out Vector2 camXZ, out float yaw)
+        {
+            c.transform.SetPositionAndRotation(freePos, Quaternion.Euler(freePitch, freeYaw, 0f));
+            camXZ = new Vector2(freePos.x, freePos.z);
+            float a = freeYaw * Mathf.Deg2Rad;
+            yaw = Mathf.Atan2(Mathf.Cos(a), Mathf.Sin(a));
+        }
+
+        static int Over(CrowdWorld w, float cap)
+        {
+            int n = 0;
+            for (int i = 0; i < w.N; i++) if (w.Dmeas[i] > cap + 1e-4f) n++;
+            return n;
+        }
+
         void Update()
         {
             if (PendingScene >= 0) { var k = (SceneKind)PendingScene; PendingScene = -1; SwitchScene(k); }
@@ -312,13 +406,27 @@ namespace Parity
             EnsureBuilt();
             if (PendingAgents > 0 && PendingAgents != Agents) { Rebuild(PendingAgents); PendingAgents = -1; }
             PostFx.On = Post;
-            if (Paused) { Render(); return; }
+            Keys();
+            float flyDt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            if (FreeCam) Fly(flyDt);
+            if (Paused)
+            {
+                // still flyable: look round a frozen crowd
+                if (FreeCam) { PlaceFree(CamL, out _, out _); if (!CoOp) PlaceFree(CamR, out _, out _); }
+                Render();
+                return;
+            }
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            if (Orbit) orbitT += dt / Mathf.Max(OrbitSeconds, 1f);
+            if (Orbit && !FreeCam) orbitT += dt / Mathf.Max(OrbitSeconds, 1f);
 
-            Place(CamL, orbitT, out var camXZ, out float yaw);
-            // co-op: the second viewer walks the same orbit half a turn behind
-            Place(CamR, CoOp ? orbitT + 0.5f : orbitT, out var camXZ2, out float yaw2);
+            Vector2 camXZ, camXZ2;
+            float yaw, yaw2;
+            if (FreeCam) PlaceFree(CamL, out camXZ, out yaw);
+            else Place(CamL, orbitT, out camXZ, out yaw);
+            // co-op: the second viewer walks the orbit half a turn behind; compare: the same view
+            if (CoOp) Place(CamR, orbitT + 0.5f, out camXZ2, out yaw2);
+            else if (FreeCam) PlaceFree(CamR, out camXZ2, out yaw2);
+            else Place(CamR, orbitT, out camXZ2, out yaw2);
 
             Base.Join(); Par.Join();
             foreach (var w in new[] { Base, Par })
@@ -351,6 +459,14 @@ namespace Parity
             TracePar[TraceHead] = Par.MaxDivergence();
             TraceOne[TraceHead] = Par.TrackedD;
             TraceHead = (TraceHead + 1) % TraceBase.Length;
+
+            if (overCap != Cap) { overCap = Cap; baseOverSum = parOverSum = overSeen = 0; }
+            BaseOverNow = Over(Base, Cap);
+            ParOverNow = Over(Par, Cap);
+            baseOverSum += BaseOverNow; parOverSum += ParOverNow; overSeen += Agents;
+            float ease = 1f - Mathf.Exp(-dt);
+            BaseFrameMs += ease * (lastBaseMs - BaseFrameMs);
+            ParFrameMs += ease * (lastParMs - ParFrameMs);
 
             Render();
         }
