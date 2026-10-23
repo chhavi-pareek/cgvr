@@ -120,6 +120,7 @@ public static class ParitySmoke
             failures += Scene(SceneKind.Palace, 800, 7200);
             PalaceScene.ReleaseSeconds = 8f;
             failures += Coverage();
+            failures += EyeCheck();
             failures += ViewSide();
             failures += Pipelined(1500, 600);
         }
@@ -276,6 +277,75 @@ public static class ParitySmoke
         UnityEngine.Object.DestroyImmediate(go);
         return failures;
     }
+
+    /// <summary>The eye model against alloc/perception.py (tests/test_perception.py's vector),
+    /// then a perceptual PARITY crowd under an orbiting camera: within budget and ledger.</summary>
+    static int EyeCheck()
+    {
+        int failures = 0;
+        var eye = Perception.EyeProjection(1f, 16f / 9f, 28f);
+        float ppd = Perception.PxPerDegree(1080f, eye.y);
+        float[] ecc = { 0f, 10f, 20f, 40f, 10f }, vel = { 0f, 0f, 0f, 0f, 60f }, want = { 1f, 1f, 0.235469f, 0.019795f, 0.042189f };
+        float worst = 0f;
+        for (int i = 0; i < want.Length; i++) worst = Mathf.Max(worst, Mathf.Abs(Perception.Weight(ecc[i], vel[i], ppd) - want[i]));
+        Log($"eye: {ppd:F3} px/deg (python 37.801), worst weight difference from python {worst:E1}");
+        if (Mathf.Abs(ppd - 37.8007f) > 1e-3f || worst > 1e-4f) { Err("eye: weights disagree with alloc/perception.py"); failures++; }
+
+        var go = new GameObject("smoke eye");
+        var cam = go.AddComponent<Camera>();
+        cam.fieldOfView = 55f; cam.aspect = 16f / 9f;
+        go.transform.position = new Vector3(0f, 1.6f, -10f);
+        go.transform.LookAt(new Vector3(0f, 0.9f, 0f));
+        var p = cam.projectionMatrix;
+        var vp = p * cam.worldToCameraMatrix;
+        var e = new Eye { VfovDeg = 28f, HeightPx = 1080f };
+        var pos = new[] { new Vector2(0f, 0f), new Vector2(8f, 0f) };
+        var sal = new[] { 1f, 1f };
+        e.Scale(sal, pos, 2, vp, p.m00, p.m11, CrowdWorld.Dt);
+        Log($"eye: still figure at the gaze keeps {sal[0]:F3}, one 8 m to the side {sal[1]:F3}");
+        if (sal[0] != 1f || !(sal[1] < 1f)) { Err("eye: the gaze or the periphery is weighed wrongly"); failures++; }
+        pos[0].x += 1f;
+        sal[0] = 1f;
+        e.Scale(sal, pos, 1, vp, p.m00, p.m11, CrowdWorld.Dt);
+        Log($"eye: the same figure moving 60 m/s across the gaze keeps {sal[0]:F3}");
+        if (!(sal[0] < 1f)) { Err("eye: motion does not lower the weight"); failures++; }
+
+        var spec = SceneSpec.Get(SceneKind.Plaza);
+        var table = ParityTable.Build(spec.EMax, new[] { 1.0, 0.891, 0.545, 0.457 });
+        CrowdWorld.CalibrateAxes(spec, table, 200, out double floor);
+        var th = CrowdWorld.CalibratedTheta;
+        th[3, 0] = 0.0148; th[3, 1] = 0.0038; th[3, 2] = 0.0010;
+        var w = new CrowdWorld(Policy.Parity, 1500, spec, 1u, table) { Perceptual = true, BudgetFrac = 0.25f };
+        w.Eyes[0].VfovDeg = 28f;
+        w.ApplyCalibration(floor, th);
+        int maskViol = 0, over = 0, bad = 0;
+        for (int f = 0; f < 600; f++)
+        {
+            float a = f / 2400f * Mathf.PI * 2f;
+            var c = spec.Focus + 54f * new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+            go.transform.position = new Vector3(c.x, 6f, c.y);
+            go.transform.LookAt(new Vector3(spec.Focus.x, 0.9f, spec.Focus.y));
+            var pf = cam.projectionMatrix;
+            w.SetView(0, pf * cam.worldToCameraMatrix, pf.m00, pf.m11);
+            w.Step(c, Mathf.Atan2(spec.Focus.y - c.y, spec.Focus.x - c.x), w.StepMs);
+            if (!w.Last.Infeasible && w.Last.Cost > w.BudgetMs * 1.0001f) over++;
+            for (int i = 0; i < w.N; i++)
+            {
+                if (table.Err[w.Row[i]] > w.Ledger.Headroom[i] + 1e-4f) { maskViol++; break; }
+                if (float.IsNaN(w.Pos[i].x)) { bad++; break; }
+            }
+        }
+        Log($"eye: perceptual PARITY, 1500 agents, 600 frames: allocator {w.AllocMs:F2} ms, geometry tiers " +
+            $"{Count(w.GeoV[0], w.N, 0)}/{Count(w.GeoV[0], w.N, 1)}/{Count(w.GeoV[0], w.N, 2)}/{Count(w.GeoV[0], w.N, 3)}");
+        failures += Check("perceptual PARITY budget overruns", over, 0);
+        failures += Check("perceptual PARITY error-mask violations", maskViol, 0);
+        failures += Check("perceptual PARITY NaN positions", bad, 0);
+        w.Dispose();
+        UnityEngine.Object.DestroyImmediate(go);
+        return failures;
+    }
+
+    static int Count(sbyte[] t, int n, int v) { int c = 0; for (int i = 0; i < n; i++) if (t[i] == v) c++; return c; }
 
     /// <summary>Two viewers on one crowd, with the pop ledger. This run has no renderer, so
     /// geometry is priced with the engine's measured plaza values injected by hand.</summary>

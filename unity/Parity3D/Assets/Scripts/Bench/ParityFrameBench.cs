@@ -28,6 +28,9 @@ public static class ParityFrameBench
     // for the PREVIOUS frame's GPU work (an async readback of a resolved 4x4 copy), so the frame
     // time is about max(CPU, GPU) instead of their sum
     static bool Overlap = Array.IndexOf(Environment.GetCommandLineArgs(), "-overlap") >= 0;
+    // -eye-vfov D: the vertical angle the screen spans at the viewer's eye, for parity_eye and the
+    // foveated image judge; 28 is a 24-inch 16:9 monitor at 60 cm, 0 the camera's own (a headset)
+    static readonly float EyeVfov = Arg("-eye-vfov") is string ev ? float.Parse(ev, CultureInfo.InvariantCulture) : 28f;
 
     public sealed class Profile
     {
@@ -61,7 +64,7 @@ public static class ParityFrameBench
         if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
             Debug.LogError("[FrameBench] no graphics device: run without -nographics (and without -batchmode if this persists)");
         int failures = 0;
-        var sb = new StringBuilder("profile,scene,policy,knob,n,ft_mean,ft_p50,ft_p95,ft_p99,ft_std,step_ms,alloc_ms,worst_over_cap,quality,quality_view,quality_perceived,quality_screen,surrogates,restorations,geo0,geo1,geo2,geo3,cpu_ms,gpu_wait_ms,quality_image,pop_image,quality_state,option_mix,thermo_ms\n");
+        var sb = new StringBuilder("profile,scene,policy,knob,n,ft_mean,ft_p50,ft_p95,ft_p99,ft_std,step_ms,alloc_ms,worst_over_cap,quality,quality_view,quality_perceived,quality_screen,surrogates,restorations,geo0,geo1,geo2,geo3,cpu_ms,gpu_wait_ms,quality_image,pop_image,quality_state,option_mix,thermo_ms,quality_image_fov\n");
         try
         {
             // quality against frame time: PARITY at several target frame times, MassLOD at several
@@ -214,7 +217,7 @@ public static class ParityFrameBench
                                         "parity_sw0_vs0.1", "parity_sw0_vs0.05", "parity_sw0_vs0.02", "parity_area_sw0_vs0.1",
                                         "parity_refill120", "parity_refill60", "parity_refill30",
                                         "parity_rawview", "parity_sw0_rawview", "parity_quantile",
-                                        "parity_stepprice", "parity_ssw0", "parity_ssw0.2" })
+                                        "parity_stepprice", "parity_ssw0", "parity_ssw0.2", "parity_eye" })
                 foreach (var k in targets) cells.Add((abl, Policy.Parity, k));
         // -policies a,b: only these
         if (Arg("-policies") is string only_) cells.RemoveAll(c => Array.IndexOf(only_.Split(','), c.name) < 0);
@@ -372,6 +375,8 @@ public static class ParityFrameBench
                     if (Token(name, "_refill") is float rf)
                         foreach (var pt in w.Pops) pt.Refill = 1f / rf;
                     if (name.Contains("_area")) w.Occlusion = false;
+                    // _eye: view salience scaled by what the eye resolves (Sim/Perception.cs)
+                    if (name.Contains("_eye")) { w.Perceptual = true; w.Eyes[0].VfovDeg = EyeVfov; w.Eyes[0].HeightPx = shot.height; }
                 }
                 bool scaler = name.EndsWith("_scaler");
                 if (options != null && (name.Contains("_b") || name.Contains("_opt") || scaler))
@@ -519,7 +524,7 @@ public static class ParityFrameBench
                     File.WriteAllText(Path.Combine(traceDir, $"trace_s{seed}_{name}_{knob.ToString("G3", CultureInfo.InvariantCulture)}.csv"), trace.ToString());
                 }
                 int measured = Math.Max(ft.Count, 1);
-                double img = ImageQuality(w, rend, cam, spec, snaps, shot, rt, shown, options != null ? applyOption : null, out double pop);
+                double img = ImageQuality(w, rend, cam, spec, snaps, shot, rt, shown, options != null ? applyOption : null, out double pop, out double imgFov);
                 if (options != null) applyOption(0);
                 string mix = string.Join("/", Array.ConvertAll(optFrames, c => (c / (double)measured).ToString("F2", CultureInfo.InvariantCulture)));
                 ft.Sort();
@@ -535,7 +540,7 @@ public static class ParityFrameBench
                                       F((float)(qSum / Math.Max(qN, 1))), F((float)(qView / Math.Max(qvN, 1))), F((float)(qPer / Math.Max(qN, 1))), F((float)(qScr / Math.Max(aScr, 1e-9))),
                                       sur.ToString(), w.Restorations.ToString(), g[0].ToString(), g[1].ToString(),
                                       g[2].ToString(), g[3].ToString(),
-                                      F((float)(cpuMs / measured)), F((float)(waitMs / measured)), F((float)img), F((float)pop), F((float)(qSt / Math.Max(qN, 1))), mix, F((float)thermo))).Append('\n');
+                                      F((float)(cpuMs / measured)), F((float)(waitMs / measured)), F((float)img), F((float)pop), F((float)(qSt / Math.Max(qN, 1))), mix, F((float)thermo), F((float)imgFov))).Append('\n');
                 if (n >= 8000 && (knob == 1f || knob == 33.3f))
                 {
                     var parts = new StringBuilder();
@@ -588,8 +593,24 @@ public static class ParityFrameBench
     // sampled frame is re-rendered afterwards, out of the timed loop, as the policy drew it and
     // at full fidelity (every agent at geometry and animation tier 0), and scored as the share of
     // the crowd's image it kept, 1 - |policy - reference| / |empty - reference|. This sees what
-    // the tier labels cannot: occlusion, screen size, and the pose itself.
+    // the tier labels cannot: occlusion, screen size, and the pose itself. The foveated judge
+    // (quality_image_fov) weighs every pixel's difference by what the eye resolves there, the
+    // gaze at the screen's centre (Sim/Perception.cs); the plain judge stays the independent one.
     const int ImageEvery = 15;
+    static float[] fovW;
+    static Vector4 fovKey;
+
+    static float[] FovWeights(Camera cam, int width, int height)
+    {
+        var pm = cam.projectionMatrix;
+        var key = new Vector4(width, height, pm.m00, pm.m11);
+        if (fovW == null || key != fovKey)
+        {
+            fovW = Perception.PixelWeights(width, height, Perception.EyeProjection(pm.m00, pm.m11, EyeVfov), Vector2.zero);
+            fovKey = key;
+        }
+        return fovW;
+    }
 
     sealed class Snap
     {
@@ -609,7 +630,7 @@ public static class ParityFrameBench
     }
 
     static double ImageQuality(CrowdWorld w, CrowdRenderer rend, Camera cam, SceneSpec spec, List<Snap> snaps,
-                               Texture2D shot, RenderTexture rt, RenderTexture shown, Action<int> apply, out double pop)
+                               Texture2D shot, RenderTexture rt, RenderTexture shown, Action<int> apply, out double pop, out double fov)
     {
         var keepLook = rend.Look;
         rend.Look = Look.Natural;
@@ -625,7 +646,8 @@ public static class ParityFrameBench
         // under full settings, so a cheaper global setting is charged for what it loses
         // pop: the same state drawn with this frame's tiers and with the last frame's, both poses
         // decoded afresh from the same phase, so the difference is what the switches alone did
-        double sum = 0, popSum = 0; int k = 0, kp = 0;
+        double sum = 0, popSum = 0, fovSum = 0; int k = 0, kp = 0, kf = 0;
+        var wt = FovWeights(cam, shot.width, shot.height);
         foreach (var s in snaps)
         {
             s.Restore(w);
@@ -653,11 +675,14 @@ public static class ParityFrameBench
                 sum += Math.Max(0.0, 1.0 - Diff(a, r) / absent); k++;
                 if (popDiff != null) { popSum += popDiff[0] / absent; kp++; }
             }
+            double absentF = Diff(e, r, wt);
+            if (absentF > 0) { fovSum += Math.Max(0.0, 1.0 - Diff(a, r, wt) / absentF); kf++; }
         }
         rend.Look = keepLook;
         keep.Restore(w);
         Array.Copy(keepD, w.Dmeas, w.N);
         pop = kp > 0 ? popSum / kp : double.NaN;
+        fov = kf > 0 ? fovSum / kf : double.NaN;
         return k > 0 ? sum / k : double.NaN;
     }
 
@@ -802,6 +827,14 @@ public static class ParityFrameBench
         long s = 0;
         for (int i = 0; i < a.Length; i++)
             s += Math.Abs(a[i].r - b[i].r) + Math.Abs(a[i].g - b[i].g) + Math.Abs(a[i].b - b[i].b);
+        return s;
+    }
+
+    static double Diff(Color32[] a, Color32[] b, float[] wt)
+    {
+        double s = 0;
+        for (int i = 0; i < a.Length; i++)
+            s += wt[i] * (Math.Abs(a[i].r - b[i].r) + Math.Abs(a[i].g - b[i].g) + Math.Abs(a[i].b - b[i].b));
         return s;
     }
 

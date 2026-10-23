@@ -116,6 +116,10 @@ namespace Parity
         /// one near agent's rendering outweighed many agents' simulation, and on a laptop where
         /// navigation cost more PARITY traded ORCA away for geometry it placed no better.</summary>
         public bool NormaliseView = true;
+        /// <summary>Scale view salience by the share of an agent's detail the viewer's eye resolves
+        /// at its eccentricity and retinal velocity (Sim/Perception.cs, alloc/perception.py).</summary>
+        public bool Perceptual;
+        public readonly Eye[] Eyes = { new Eye(), new Eye() };
         public readonly CoverageBuffer Coverage = new CoverageBuffer();
         readonly Matrix4x4[] viewProj = new Matrix4x4[MaxViewers];
         readonly Vector2[] proj = new Vector2[MaxViewers];
@@ -801,6 +805,9 @@ namespace Parity
                             for (int i = 0; i < N; i++) vs[i] *= f;
                         }
                     }
+                    // after the view half is weighed against the state half: detail the eye
+                    // cannot resolve no longer counts, so the budget it held goes elsewhere
+                    if (Perceptual && hasView[k]) Eyes[k].Scale(vs, Pos, N, viewProj[k], proj[k].x, proj[k].y, Dt);
                     for (int i = 0; i < N; i++)
                         prevV[k][i] = frame == 0 ? -1 : Factored.ViewPairOfKey(AnimV[k][i] * ParityTable.NTiers + GeoV[k][i]);
                     if (k == 0)
