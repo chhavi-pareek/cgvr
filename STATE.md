@@ -224,6 +224,12 @@
   - Player check: `ParityBuild.Bench -target mac -out Builds/mac_demo` (the player without -parityBench is the demo). `-shot <png> [-shotFrame n] [-shotFly]` writes a still and quits. Orbit and flown stills checked on the Retina screen, 0 exceptions.
     - HUD now scales with screen height (1080-line layout; it was half-size on Retina). Controls are 420 wide.
     - Live at 1200 agents, matched: agents over the cap 597-600 vs 0, agent-time over 11.6-11.9% vs 0.0%. Pops 4.2-4.8 vs 18.4-23.6 per agent-minute: PARITY pops MORE in the demo plaza.
+  - **Follow a person (f3f91a6; the user asked for a teleport-away-and-back comparison of one agent).**
+    - T tags the person nearest the centre of PARITY's view (the same index in both crowds). 1 jumps the camera close behind them; 2 jumps it to the far side, looking out.
+    - The panel shows per crowd: drift so far against the cap, behaviour tier now, ledger repairs, and, from 2 until 1, the drift added while away plus the peak. Pins over the person show drift in each panel; the trace has both crowds' lines for that person.
+    - Scripted check (`-shotFollow`, 10 s away, person #476): drift added MassLOD +20.30 vs PARITY +19.44. Peak 21.27 (never repaired) vs 3.97 (repaired 5x). Now 21.32 vs 0.00.
+    - So PARITY also cuts an unseen person's detail; it repairs them before the cap.
+    - Why no "ghost" of the full-detail self: goals are redrawn from one shared RNG per world on arrival, so trajectories separate chaotically. Distance from a reference world would not isolate the camera's effect; per-person drift in nats does.
 - **IEEE Access paper on the LLM drift cap (2026-10-13; patent parked, Palace out of the paper, ICIIPC skipped; LOCAL ONLY).**
   - **Threat found.** Station has 576 contexts and museum 648, against 700-2300 model calls per run. With a reply cache for every policy (`Run(cache=True)`: a decision at an answered context is drawn from the cached reply, ends the stretch, and nobody asks again), 87-99% of decisions are cached and every policy ties.
   - **Fix: per-person memory in the prompt.**
