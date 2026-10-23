@@ -851,6 +851,12 @@
     - **W1:** revision lowers mean drift significantly (F+R vs F, paired by seed) in >= 15 of the 20 policy-settings (5 policies x 4) and raises it in none.
     - **W2:** under F+R, where the cap binds (best baseline incl. C-rev >= 0.05%), PARITY's time over the cap is significantly below the best baseline's in >= half and above in none.
     - **W3:** as W2 for PARITY-A.
+  - **Result (runs 18:24-18:42 on 2026-10-23, seeds 30-59, `bench/logs/ieee/r17/summary.txt`): W0, W1, W3 hold; W2 FAILS narrowly.**
+    - W0 holds. Qwen (Mac table): mean TV to style 0 is 0.267 (styles 1-3: 0.284, 0.347, 0.170), top action differs at 26.7%. Gemma (styles 1-3 from the Colab T4): 0.221, 22.1%.
+    - W1 holds: revision lowers mean drift significantly in 16 of 20 policy-settings and raises it in none; drift falls 6-32%.
+    - W2 fails: the cap binds in all 4 settings, and PARITY is numerically below the best baseline in all 4, but none at p < 0.01 (Qwen N1000 0.501% vs C-rev 0.623%, p 0.3; Qwen N2000 0.815 vs C-rev 0.892, p 0.39; Gemma N1000 2.825 vs C+r 4.163, p 0.016; Gemma N2000 3.796 vs C+r 5.726, p 0.019).
+    - W3 holds: PARITY-A is lower in 3 of 4 (Qwen N1000 0.452 vs 0.623, p 0.0064; Gemma N1000 2.143 vs 4.163, p 7e-6; Gemma N2000 3.277 vs 5.726, p 0.0009) and higher in none.
+    - Means, F+R, nats per agent-hour. Qwen: C-rev has the lowest mean drift (15.96 / 19.16 vs PARITY 25.36 / 27.44), as in the base museum. Gemma: PARITY beats C-rev on both mean (37.35 vs 45.25 at N1000) and time over the cap (2.8% vs 7.1%). C-rev's mean lead does not survive rewording for Gemma.
 - **Round 18, live run (pre-registered 2026-10-22 ~21:00).**
   - `bench/logs/aci/scripts/r18_live.py` with `llm/live.py` (a37ce41).
   - Museum with memory, Gemma, N1000, 900 s in real time, seeds 30-33. PARITY F+R, PARITY-A and C-rev, each with its simulated twin (same seed, simulated server).
