@@ -194,6 +194,14 @@
     - **F3 (replicating round 1's one positive):** plaza T* 20, quality_image_fov higher for parity_eye than parity in >= 5 of 6 seeds.
     - **F4:** alloc_ms median difference, parity_eye minus parity, < 0.1 ms.
     - Manipulation check, not a prediction: in palace-street, mean |quality_image_fov - quality_image| over parity's cells >= 0.01 (the eye model has something to cut there; in round 1's aerial view it was 0).
+  - **Round 2 result (2026-10-23 21:43-22:05, all 12 runs exit 0, `bench/logs/eye2/summary.txt`, `eye2_summary.py`): F1, F2, F3 FAIL; F4 holds; the manipulation check fails.**
+    - F1: hysteresis lowered pops vs nohys in 5/24 (needed 16). Plaza 4 lower, 8 higher; palace-street 1 lower, 5 ties, 6 higher.
+    - F2: fov judge higher for parity_eye in 16/36 (needed 24), median +0.0000. Plaza 8 higher, 10 lower; palace-street 8 higher, 10 ties, 0 lower.
+    - F3: plaza T*20 fov higher in 3/6 seeds (needed 5). Round 1's one positive cell does not replicate.
+    - F4: alloc_ms median +0.088 ms (< 0.1).
+    - Check: palace-street mean |fov - raw| for parity 0.0000 (fov and raw differ by 0.00003 in every cell). The 3 m camera did not move the image differences off the screen centre, so palace-street did not test the eye model either. At T*14 and T*20 every policy renders the same image there (quality_image 0.856975), so the budget does not bind.
+    - Plaza by cell (eye minus parity, mean of 6 seeds), fov / raw: T*10 +0.028 / -0.005, T*14 -0.026 / -0.062, T*20 +0.005 / -0.004. Without hysteresis: -0.055 / -0.092, -0.085 / -0.120, +0.001 / -0.013. Hysteresis is better than none on the image judges at every plaza target, but neither beats plain parity.
+    - **Verdict after two pre-registered rounds:** perceptual view salience shows no measured gain over parity's area salience in this bench, on either judge. Kept in the code, off by default. For the course project it is reported as a negative result, not as an improvement. No round 3 without the user asking.
 - **IEEE Access paper on the LLM drift cap (2026-10-13; patent parked, Palace out of the paper, ICIIPC skipped; LOCAL ONLY).**
   - **Threat found.** Station has 576 contexts and museum 648, against 700-2300 model calls per run. With a reply cache for every policy (`Run(cache=True)`: a decision at an answered context is drawn from the cached reply, ends the stretch, and nobody asks again), 87-99% of decisions are cached and every policy ties.
   - **Fix: per-person memory in the prompt.**
@@ -867,6 +875,12 @@
     - **L4:** the mean live call latency is within 20% of the table latencies the simulator draws from (Gemma, station table) in every run.
     - **L5:** per policy, the live mean drift averaged over the 4 seeds is within 25% of the simulated twins' average.
     - Without prediction: time over the cap, held time, model busy.
+  - **Result (2026-10-23 18:42-21:42, 12 live runs, `bench/logs/ieee/r18/summary.txt` from `make_tables.r18_summary`, per-run lines in `live.log`): L2 and L5 hold; L3 and L4 FAIL.**
+    - L2 holds: 0 late steps in 12 x 900 s; step mean 5.2 ms, max 42 ms.
+    - L3 fails: 3 of 6,419 completed live calls differ from the table by TV > 1e-3 (C-rev seed 30, PARITY-A seed 32, C-rev seed 32). The TV of each was not logged; the cause is not checked. L1's repeated-context prompt-cache effect is the known candidate.
+    - L4 fails, in the conservative direction: live calls were faster than the table's, ratio 0.75-0.92 (985-1204 ms live vs 1305 ms table). So the model was busy less live (0.62-0.65 vs 0.75-0.81 simulated).
+    - L5 holds: live / simulated mean drift PARITY x1.04 (14.64 vs 14.10), PARITY-A x1.01 (13.72 vs 13.61), C-rev x1.24 (11.51 vs 9.29, just inside 25%).
+    - Without prediction: time over the cap is higher live than simulated for every policy: PARITY 0.097% vs 0.031%, PARITY-A 0.115% vs 0.008%, C-rev 0.329% vs 0.119%. The ordering holds live: C-rev is lowest on mean drift, PARITY and PARITY-A lowest on time over the cap (4 seeds, untested). Held time live/sim: PARITY 11.6 vs 10.8, PARITY-A 14.5 vs 11.7.
 - **Round 17 changes (2026-10-22 ~22:10, before any round 17 run and before any Colab answer is seen).**
   - **Latency (deviation, either route):** every row of a reworded table gets the Mac latency of its situation's style-0 row.
     - The Mac's style 1-3 rows were timed beside the round-16 jobs (median 1.93 s vs 1.46 s for the style-0 table). The Server draws service times from the pooled column, so they would have made the reworded model ~25% slower for a reason unrelated to wording.
