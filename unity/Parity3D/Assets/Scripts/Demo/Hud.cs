@@ -16,6 +16,9 @@ namespace Parity
         GUIStyle head, small, mono;
         bool styled;
         int line = 15, pad = 9;
+        // panels are laid out for a 1080-line screen and scaled up on a denser one (a Retina
+        // laptop is ~1850 lines), where the type would otherwise be half size
+        float ui = 1f;
 
         static readonly Color ColBase = new Color(0.84f, 0.35f, 0.10f);
         static readonly Color ColPar = new Color(0.20f, 0.60f, 0.95f);
@@ -40,7 +43,7 @@ namespace Parity
         {
             if (styled) return;
             styled = true;
-            int fs = Mathf.Clamp(Screen.height / 78, 10, 15);
+            int fs = Mathf.Clamp(Mathf.RoundToInt(Screen.height / ui / 78f), 10, 15);
             line = fs + 4;
             var mf = Font.CreateDynamicFontFromOSFont("Menlo", fs);
             head = new GUIStyle { fontSize = fs + 5, fontStyle = FontStyle.Bold, wordWrap = false,
@@ -58,8 +61,11 @@ namespace Parity
             var d = Director.Instance;
             if (d == null || d.Par == null || d.Base == null) return;   // mid domain reload
             if (trace == null) Awake();                                 // textures die with the reload
+            float scale = Mathf.Clamp(Screen.height / 1080f, 1f, 2f);
+            if (scale != ui) { ui = scale; styled = false; }
             Style();
-            float w = Screen.width, h = Screen.height, half = w * 0.5f;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(ui, ui, 1f));
+            float w = Screen.width / ui, h = Screen.height / ui, half = w * 0.5f;
 
             Box(new Rect(half - 1, 0, 2, h), new Color(0, 0, 0, 0.55f));
             if (!d.ShowHud)
@@ -69,7 +75,7 @@ namespace Parity
             }
             Panels(d, half);
             float ch = 9 * line + 4 * 26 + 2 * pad + 52;
-            float cw = Mathf.Min(380, half - 24);
+            float cw = Mathf.Min(420, half - 24);
             Controls(new Rect(12, h - ch - 10, cw, ch), d);
             Trace(new Rect(w - TraceW - 34, h - 196, TraceW + 22, 186), d);
             float x0 = Mathf.Max(half - 270, 12 + cw + 10), x1 = Mathf.Min(half + 270, w - TraceW - 44);
@@ -381,7 +387,7 @@ namespace Parity
 
             Key(x, y, ColBase, $"baseline max {d.Base.MaxDivergence(),7:F1}   unbounded"); y += line;
             Key(x, y, ColPar, $"PARITY max   {d.Par.MaxDivergence(),7:F2}   cap {d.Cap:F2}"); y += line;
-            Key(x, y, ColOne, $"one agent    {d.Par.TrackedD,7:F2}   restored {d.Par.TrackedRestores}x  <- the sawtooth");
+            Key(x, y, ColOne, $"one agent    {d.Par.TrackedD,7:F2}   restored {d.Par.TrackedRestores}x");
         }
 
         void Key(float x, float y, Color c, string s)

@@ -215,6 +215,15 @@
     - **D1:** at MassLOD's own p95 frame time, PARITY's quality_image (interpolated on its curve, mean of seeds) is higher in both scenes.
     - **D2:** PARITY's worst_over_cap <= 1 in every cell; MassLOD's > 1 in every cell.
   - Caveat to state with it: earlier runs found a render-only knapsack (knapsack_fullsim) beats PARITY on per-frame image where the budget has room. It is not in this comparison, which is against UE5-style MassLOD as the course page states.
+  - **Result (23:12-23:23, 6 runs exit 0; `bench/logs/demo_bench/summary.txt`, `demo_summary.py`; figure `demo_benchmark.png`, copied to `EL/el_topic/`): D1 FAILS, D2 HOLDS.**
+    - MassLOD's frame time barely moves with its cap scale: 6.8-7.3 ms p95 in the plaza, 6.4-7.1 in the palace. Its image tops out at 0.489 (plaza, x8) and 0.737 (palace).
+    - D1: in the plaza at MassLOD x1's p95 (6.99 ms), PARITY's interpolated image is 0.298 against 0.316. PARITY is higher only against x0.25 and x0.5. In the palace PARITY cannot get below 8.2 ms p95 even at a 6 ms target, against MassLOD's 6.4. There it needs ~1.8 ms more for the same image (0.736 vs 0.734).
+    - D2: PARITY's worst drift / cap is <= 0.99 in every cell and seed. MassLOD's is 4.2-4.4 (palace) and 5.5-6.1 (plaza).
+    - Given more time PARITY turns frame time into image, which no MassLOD cap scale does: plaza 0.725 / 0.894 / 0.986 at 10 / 14 / 20 ms; palace 0.760 / 0.814 / 0.918. Simulation fidelity (quality_state) at <= 7 ms: PARITY 0.445 (plaza, 6 ms) against MassLOD x1's 0.083.
+    - **Honest reading for the demo:** at MassLOD's own frame time, PARITY does not render a better image. What it does is keep every agent's behaviour within the cap, where MassLOD's are 4-6x over. And with more frame time it buys image quality that MassLOD's knobs cannot reach.
+  - Player check: `ParityBuild.Bench -target mac -out Builds/mac_demo` (the player without -parityBench is the demo). `-shot <png> [-shotFrame n] [-shotFly]` writes a still and quits. Orbit and flown stills checked on the Retina screen, 0 exceptions.
+    - HUD now scales with screen height (1080-line layout; it was half-size on Retina). Controls are 420 wide.
+    - Live at 1200 agents, matched: agents over the cap 597-600 vs 0, agent-time over 11.6-11.9% vs 0.0%. Pops 4.2-4.8 vs 18.4-23.6 per agent-minute: PARITY pops MORE in the demo plaza.
 - **IEEE Access paper on the LLM drift cap (2026-10-13; patent parked, Palace out of the paper, ICIIPC skipped; LOCAL ONLY).**
   - **Threat found.** Station has 576 contexts and museum 648, against 700-2300 model calls per run. With a reply cache for every policy (`Run(cache=True)`: a decision at an answered context is drawn from the cached reply, ends the stretch, and nobody asks again), 87-99% of decisions are cached and every policy ties.
   - **Fix: per-person memory in the prompt.**

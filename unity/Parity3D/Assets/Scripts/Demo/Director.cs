@@ -379,6 +379,36 @@ namespace Parity
             yaw = Mathf.Atan2(Mathf.Cos(a), Mathf.Sin(a));
         }
 
+        // -shot <file.png> [-shotFrame n] [-shotFly]: a still of the running demo, to check the
+        // layout and for slides, then quit; -shotFly takes the free camera in toward the crowd
+        // halfway there, as F and W would
+        int shotFrames;
+
+        static string Arg(string key)
+        {
+            var a = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(a, key);
+            return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
+        }
+
+        void Shot()
+        {
+            var path = Arg("-shot");
+            if (path == null) return;
+            int at = Arg("-shotFrame") is string f ? int.Parse(f) : 300;
+            shotFrames++;
+            if (shotFrames == at / 2 && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-shotFly") >= 0)
+            {
+                SetFreeCam(true);
+                var focus = new Vector3(Spec.Focus.x, 4f, Spec.Focus.y);
+                freePos = Vector3.Lerp(freePos, focus, 0.6f);
+                freePos.y = Mathf.Max(freePos.y, 6f);
+                freePitch = 15f;
+            }
+            if (shotFrames == at) ScreenCapture.CaptureScreenshot(path);
+            if (shotFrames == at + 10) Application.Quit();
+        }
+
         static int Over(CrowdWorld w, float cap)
         {
             int n = 0;
@@ -406,6 +436,7 @@ namespace Parity
             EnsureBuilt();
             if (PendingAgents > 0 && PendingAgents != Agents) { Rebuild(PendingAgents); PendingAgents = -1; }
             PostFx.On = Post;
+            Shot();
             Keys();
             float flyDt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             if (FreeCam) Fly(flyDt);
