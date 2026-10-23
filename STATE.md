@@ -810,6 +810,15 @@
   - `r17_pause_after_r16.sh` stops `r17_tables.py` 30 s after the first checkpoint following round 16, backs it up to `bench/logs/ieee/r17/qwen_part_backup.npz` and logs to `r17/pause.log`.
   - The chain was stopped (23:30). Tomorrow: resume `r17_tables.py` (it resumes from the checkpoint and skips Gemma if its table is installed), then relaunch `r17_r18_chain2.sh`.
   - Gemma's table comes from Colab; install with `r17_colab.py <GPU folder> --install`.
+- **Round 17 Gemma table installed (2026-10-23 09:06) from the T4 full run (`bench/logs/ieee/r17/colab/results/Tesla_T4`, check in `check_Tesla_T4_full.txt`).**
+  - The user moved from the A100 (its own check passed: mean TV 0.0061, top 99.6%) to a T4 for cost. Its ~1000 A100 rows are not used: one GPU per table.
+  - The T4 answered all 20736 Gemma calls, median 406 ms. The rule passes on its 472 check situations (mean TV 0.0068, top 98.9%).
+  - On all 5184 style-0 situations, T4 vs Mac: mean TV 0.0061, median 0.0001, p99 0.098, max 0.236; TV > 0.1 at 1.0%; top action the same at 99.4%.
+  - Table `llm_table_gemma2_9b_3454cd1a0d.npz`:
+    - Style 0 is the Mac's museum_mem rows exactly and styles 1-3 are the T4's. Every row has its situation's style-0 Mac latency.
+    - `P_colab` and `latency_colab` hold all four styles from the T4. T4 median call by style 0-3: 404/412/403/401 ms, so wording barely changes cost.
+  - **W0, Gemma (expectation):** on T4 answers only, mean TV to style 0 is 0.221 (styles 1-3: 0.215, 0.288, 0.161), and the top action differs at 22.1% of situation-style pairs. The run table gives the same (0.222, 22.1%). Gemma's half of W0 holds by a wide margin.
+  - Qwen fails on the T4 and is built on the Mac, 6720 of 15552 done. Note: `make_tables.r17_wording` should use `P_colab` when it is complete, as the rule says.
 - **Round 17, reworded prompts (pre-registered 2026-10-22 ~21:00, before any run; tables being built since 20:40).**
   - **Scenario:** `llm/reworded.py`, the museum with memory with a 4th factor, the wording style, drawn per person. Style 0 is the paper's prompt word for word; styles 1-3 are a plain paraphrase, terse notes and the second person. 20736 contexts. Unlike `granular`, the model's answers may differ by style.
   - **Tables:** `bench/logs/aci/scripts/r17_tables.py` (Qwen then Gemma, style 0 copied from the museum_mem tables), log `bench/logs/ieee/r17/tables.log`.
