@@ -97,6 +97,21 @@ namespace Parity
         public float[] TraceBase = new float[600];
         public float[] TracePar = new float[600];
         public float[] TraceOne = new float[600];   // one followed PARITY agent
+        public float[] TraceOneBase = new float[600];   // the same person in MassLOD's crowd
+
+        /// <summary>A tagged person, the same index in both crowds (T: the one nearest the centre of
+        /// PARITY's view). 1 flies the camera to them, 2 to the far side looking out, so their drift
+        /// can be watched while nobody looks at them: MassLOD's grows and is never repaired,
+        /// PARITY's ledger holds it under the cap. -1: nobody tagged.</summary>
+        public int Follow = -1;
+        /// <summary>Drift added to the tagged person in each crowd while the camera was away (from
+        /// 2 until 1), the sum of every frame's increase, so PARITY's repairs do not hide what it
+        /// accrued; simulated seconds away; repairs in that time.</summary>
+        public float AwayBase, AwayPar, AwaySecs, AwayPeakBase, AwayPeakPar;
+        public int AwayRepairs;
+        public bool AwayLive, AwayDone;
+        float prevDB, prevDP;
+        int repairsAtAway;
         public int TraceHead;
 
         public ParityTable AllocTable;
@@ -237,6 +252,8 @@ namespace Parity
             System.Array.Clear(TracePar, 0, TracePar.Length);
             System.Array.Clear(TraceOne, 0, TraceOne.Length);
             Par.Tracked = Agents / 2;
+            Follow = -1;
+            System.Array.Clear(TraceOneBase, 0, TraceOneBase.Length);
             TraceHead = 0;
             overCap = -1f;
         }
@@ -331,6 +348,76 @@ namespace Parity
             if (kb.pKey.wasPressedThisFrame) Paused = !Paused;
             if (kb.hKey.wasPressedThisFrame) ShowHud = !ShowHud;
             if (kb.cKey.wasPressedThisFrame) Look = (Look)(((int)Look + 1) % 3);
+            if (kb.tKey.wasPressedThisFrame) Tag();
+            if (kb.xKey.wasPressedThisFrame) Follow = -1;
+            if (kb.digit1Key.wasPressedThisFrame) GoTo();
+            if (kb.digit2Key.wasPressedThisFrame) GoAway();
+        }
+
+        public void Tag()
+        {
+            if (Par == null || CamR == null) return;
+            var rect = CamR.pixelRect;
+            var c = rect.center;
+            int best = -1;
+            float bd = float.MaxValue;
+            for (int i = 0; i < Par.N; i++)
+            {
+                var sp = CamR.WorldToScreenPoint(new Vector3(Par.Pos[i].x, 1f, Par.Pos[i].y));
+                if (sp.z <= 0f || !rect.Contains(sp)) continue;
+                float d = ((Vector2)sp - c).sqrMagnitude;
+                if (d < bd) { bd = d; best = i; }
+            }
+            if (best < 0) return;
+            Follow = best;
+            Par.Tracked = best;
+            Par.TrackedRestores = 0;
+            AwayLive = AwayDone = false;
+            prevDB = Base.Dmeas[best]; prevDP = Par.Dmeas[best];
+            System.Array.Clear(TraceOne, 0, TraceOne.Length);
+            System.Array.Clear(TraceOneBase, 0, TraceOneBase.Length);
+        }
+
+        void Aim(Vector3 from, Vector3 to)
+        {
+            FreeCam = true;
+            freePos = from;
+            var d = to - from;
+            freeYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            freePitch = Mathf.Atan2(-d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>The tagged person's side of the set, out from the centre.</summary>
+        Vector2 Outward()
+        {
+            var o = Par.Pos[Follow] - Spec.Focus;
+            return o.sqrMagnitude < 1f ? Vector2.right : o.normalized;
+        }
+
+        /// <summary>Close behind them, looking in across the crowd (PARITY's position: the two
+        /// crowds' copies of a person need not stand in the same place).</summary>
+        void GoTo()
+        {
+            if (Follow < 0 || Par == null) return;
+            var p = Par.Pos[Follow];
+            var o = Outward();
+            Aim(new Vector3(p.x + 9f * o.x, 4.5f, p.y + 9f * o.y), new Vector3(p.x, 1f, p.y));
+            if (AwayLive) { AwayLive = false; AwayDone = true; }
+        }
+
+        /// <summary>The far side of the set, looking further out: the person is behind the camera.</summary>
+        void GoAway()
+        {
+            if (Follow < 0 || Par == null) return;
+            var o = Outward();
+            float r = 0.45f * Mathf.Min(Spec.Size.x, Spec.Size.y);
+            var from = new Vector3(Spec.Focus.x - r * o.x, 8f, Spec.Focus.y - r * o.y);
+            Aim(from, from + new Vector3(-o.x, -0.18f, -o.y));
+            AwayLive = true; AwayDone = false;
+            AwayBase = AwayPar = AwaySecs = 0f;
+            AwayPeakBase = Base.Dmeas[Follow]; AwayPeakPar = Par.Dmeas[Follow];
+            repairsAtAway = Par.TrackedRestores;
+            AwayRepairs = 0;
         }
 
         void Fly(float dt)
@@ -379,9 +466,9 @@ namespace Parity
             yaw = Mathf.Atan2(Mathf.Cos(a), Mathf.Sin(a));
         }
 
-        // -shot <file.png> [-shotFrame n] [-shotFly]: a still of the running demo, to check the
-        // layout and for slides, then quit; -shotFly takes the free camera in toward the crowd
-        // halfway there, as F and W would
+        // -shot <file.png> [-shotFrame n] [-shotFly | -shotFollow]: a still of the running demo, to
+        // check the layout and for slides, then quit; -shotFly takes the free camera in toward the
+        // crowd halfway there, as F and W would
         int shotFrames;
 
         static string Arg(string key)
@@ -404,6 +491,13 @@ namespace Parity
                 freePos = Vector3.Lerp(freePos, focus, 0.6f);
                 freePos.y = Mathf.Max(freePos.y, 6f);
                 freePitch = 15f;
+            }
+            // -shotFollow: tag the person mid-view, go to them, away for two fifths of the run, back
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-shotFollow") >= 0)
+            {
+                if (shotFrames == at / 5) { Tag(); GoTo(); }
+                if (shotFrames == 2 * at / 5) GoAway();
+                if (shotFrames == 4 * at / 5) GoTo();
             }
             if (shotFrames == at) ScreenCapture.CaptureScreenshot(path);
             if (shotFrames == at + 10) Application.Quit();
@@ -489,6 +583,21 @@ namespace Parity
             TraceBase[TraceHead] = Base.MaxDivergence();
             TracePar[TraceHead] = Par.MaxDivergence();
             TraceOne[TraceHead] = Par.TrackedD;
+            TraceOneBase[TraceHead] = Par.Tracked < Base.N ? Base.Dmeas[Par.Tracked] : 0f;
+            if (Follow >= 0 && Follow < Par.N)
+            {
+                float db = Base.Dmeas[Follow], dp = Par.Dmeas[Follow];
+                if (AwayLive)
+                {
+                    AwayBase += Mathf.Max(0f, db - prevDB);
+                    AwayPar += Mathf.Max(0f, dp - prevDP);
+                    AwaySecs += dt;
+                    AwayPeakBase = Mathf.Max(AwayPeakBase, db);
+                    AwayPeakPar = Mathf.Max(AwayPeakPar, dp);
+                    AwayRepairs = Par.TrackedRestores - repairsAtAway;
+                }
+                prevDB = db; prevDP = dp;
+            }
             TraceHead = (TraceHead + 1) % TraceBase.Length;
 
             if (overCap != Cap) { overCap = Cap; baseOverSum = parOverSum = overSeen = 0; }

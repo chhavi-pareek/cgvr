@@ -23,6 +23,7 @@ namespace Parity
         static readonly Color ColBase = new Color(0.84f, 0.35f, 0.10f);
         static readonly Color ColPar = new Color(0.20f, 0.60f, 0.95f);
         static readonly Color ColOne = new Color(0.55f, 0.85f, 1.00f);
+        static readonly Color ColOneBase = new Color(1.00f, 0.72f, 0.45f);
         static readonly Color ColCap = new Color(0.10f, 0.82f, 0.48f);
         static readonly Color Panel = new Color(0.04f, 0.05f, 0.07f, 0.88f);
 
@@ -77,7 +78,13 @@ namespace Parity
             float ch = 9 * line + 4 * 26 + 2 * pad + 52;
             float cw = Mathf.Min(420, half - 24);
             Controls(new Rect(12, h - ch - 10, cw, ch), d);
-            Trace(new Rect(w - TraceW - 34, h - 196, TraceW + 22, 186), d);
+            Trace(new Rect(w - TraceW - 34, h - 196 - line, TraceW + 22, 186 + line), d);
+            if (d.Follow >= 0 && !d.CoOp && d.Follow < d.Par.N)
+            {
+                Marker(d.CamL, d.Base, d.Follow, d.Cap);
+                Marker(d.CamR, d.Par, d.Follow, d.Cap);
+                Follow(new Rect(half - 290, PanelH + 18, 580, 9 * line + 2 * pad), d);
+            }
             float x0 = Mathf.Max(half - 270, 12 + cw + 10), x1 = Mathf.Min(half + 270, w - TraceW - 44);
             if (x1 - x0 > 220)
             {
@@ -87,7 +94,7 @@ namespace Parity
                           $"{d.Spec.Title}   |   {d.Agents} agents per side   |   same seed, camera and set", small);
                 GUI.Label(new Rect(t.x + pad, t.y + 3 + line, t.width - 2 * pad, line + 2), d.FreeCam
                               ? "flying: WASD move, Q/E down/up, right-drag or arrows look, Shift fast, wheel speed, F orbit"
-                              : "F fly the camera   P pause   C colour   H hide panels", small);
+                              : "F fly   T tag the person mid-view   1 go to them   2 go away   P pause   C colour   H hide", small);
                 if (!d.CoOp) Scoreboard(new Rect(x0, h - 54 - (7 * line + 2 * pad), x1 - x0, 7 * line + 2 * pad), d);
             }
             var bm = BenchmarkRunner.Instance;
@@ -121,6 +128,76 @@ namespace Parity
                   white, white);
             GUI.Label(new Rect(x, y, r.width - 2 * pad, line),
                       d.Budget == BudgetMode.Matched ? "PARITY spends what MassLOD spends, every frame" : "budget not matched: see bud", small);
+        }
+
+        static readonly string[] BaseBeh = { "every frame", "every 3rd frame", "every 10th frame", "off: rides the core" };
+        static readonly string[] ParBeh = { "full (16-d)", "8-d", "4-d", "surrogate" };
+
+        /// <summary>The tagged person in both crowds: drift so far, what each policy is doing to
+        /// them now, and how often the ledger has repaired them.</summary>
+        void Follow(Rect r, Director d)
+        {
+            Box(r, Panel);
+            int k = d.Follow;
+            var b = d.Base; var p = d.Par;
+            float x = r.x + pad, y = r.y + pad, cw = (r.width - 2 * pad) / 7f;
+            void Cells(string a, string bs, string ps, Color cb, Color cp)
+            {
+                GUI.Label(new Rect(x, y, 3 * cw, line), a, small);
+                var prev = mono.normal.textColor;
+                mono.normal.textColor = cb;
+                GUI.Label(new Rect(x + 3 * cw, y, 2 * cw, line), bs, mono);
+                mono.normal.textColor = cp;
+                GUI.Label(new Rect(x + 5 * cw, y, 2 * cw, line), ps, mono);
+                mono.normal.textColor = prev;
+                y += line;
+            }
+            var white = mono.normal.textColor;
+            float db = b.Dmeas[k], dp = p.Dmeas[k];
+            GUI.Label(new Rect(x, y, r.width - 2 * pad, line), $"tagged person #{k}: the same person in both crowds", small);
+            y += line;
+            Cells("", "MassLOD", "PARITY", ColBase, ColPar);
+            Cells($"drift so far, nats (cap {d.Cap:F1})", $"{db,6:F2}  {db / d.Cap,4:F1}x", $"{dp,6:F2}  {dp / d.Cap,4:F1}x",
+                  db > d.Cap ? ColBase : ColCap, dp > d.Cap + 1e-4f ? Color.red : ColCap);
+            Cells("their behaviour now", BaseBeh[b.Beh[k]], ParBeh[p.Beh[k]], white, white);
+            Cells("repaired by an error ledger", "never: no ledger", $"{p.TrackedRestores} times", white, white);
+            if (d.AwayLive || d.AwayDone)
+            {
+                string when = d.AwayLive ? $"since you looked away ({d.AwaySecs:F0} s)" : $"while you were away ({d.AwaySecs:F0} s)";
+                Cells($"drift added {when}", $"+{d.AwayBase:F2}", $"+{d.AwayPar:F2}", white, white);
+                Cells("  highest it reached, and repairs", $"{d.AwayPeakBase:F2}, none", $"{d.AwayPeakPar:F2}, {d.AwayRepairs}x",
+                      d.AwayPeakBase > d.Cap ? ColOneBase : ColCap, d.AwayPeakPar > d.Cap + 1e-4f ? Color.red : ColCap);
+            }
+            else
+            {
+                Cells("press 2 to look away, then 1 to come back", "", "", white, white);
+                y += line;
+            }
+            Cells("distance from the camera", $"{Dist(d.CamL, b, k),5:F0} m", $"{Dist(d.CamR, p, k),5:F0} m", white, white);
+            GUI.Label(new Rect(x, y, r.width - 2 * pad, line), "1 go to them    2 go far away, looking out    T tag another    X untag", small);
+        }
+
+        static float Dist(Camera c, CrowdWorld w, int k) =>
+            Vector3.Distance(c.transform.position, new Vector3(w.Pos[k].x, 1f, w.Pos[k].y));
+
+        /// <summary>A pin over the tagged person in one panel, labelled with their drift.</summary>
+        void Marker(Camera cam, CrowdWorld w, int k, float cap)
+        {
+            var sp = cam.WorldToScreenPoint(new Vector3(w.Pos[k].x, 2.1f, w.Pos[k].y));
+            if (sp.z <= 0f || !cam.pixelRect.Contains(sp)) return;
+            float gx = sp.x / ui, gy = (Screen.height - sp.y) / ui;
+            float dk = w.Dmeas[k];
+            var c = dk > cap + 1e-4f ? ColOneBase : ColCap;
+            Box(new Rect(gx - 1.5f, gy - 34, 3, 30), c);
+            Box(new Rect(gx - 5, gy - 6, 10, 10), c);
+            var r = new Rect(gx - 44, gy - 34 - line - 4, 88, line + 2);
+            Box(r, new Color(0.02f, 0.02f, 0.03f, 0.95f));
+            var prev = mono.normal.textColor;
+            mono.normal.textColor = c;
+            mono.alignment = TextAnchor.MiddleCenter;
+            GUI.Label(r, $"{dk:F1} nats", mono);
+            mono.alignment = TextAnchor.UpperLeft;
+            mono.normal.textColor = prev;
         }
 
         /// <summary>The benchmark sweep's table, as the CSV holds it.</summary>
@@ -381,13 +458,15 @@ namespace Parity
             Plot(d.TraceBase, d.TraceHead, hi, ColBase);
             Plot(d.TracePar, d.TraceHead, hi, ColPar);
             Plot(d.TraceOne, d.TraceHead, hi, ColOne);
+            Plot(d.TraceOneBase, d.TraceHead, hi, ColOneBase);
             if (Event.current.type == EventType.Repaint) { trace.SetPixels32(buf); trace.Apply(false); }
             GUI.DrawTexture(new Rect(x, y, TraceW, TraceH), trace);
             y += TraceH + 4;
 
             Key(x, y, ColBase, $"baseline max {d.Base.MaxDivergence(),7:F1}   unbounded"); y += line;
             Key(x, y, ColPar, $"PARITY max   {d.Par.MaxDivergence(),7:F2}   cap {d.Cap:F2}"); y += line;
-            Key(x, y, ColOne, $"one agent    {d.Par.TrackedD,7:F2}   restored {d.Par.TrackedRestores}x");
+            Key(x, y, ColOne, $"one person   {d.Par.TrackedD,7:F2}   restored {d.Par.TrackedRestores}x"); y += line;
+            Key(x, y, ColOneBase, $"same, MassLOD {d.Base.Dmeas[d.Par.Tracked],6:F2}   never restored");
         }
 
         void Key(float x, float y, Color c, string s)
