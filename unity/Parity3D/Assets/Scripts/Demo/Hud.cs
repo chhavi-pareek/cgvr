@@ -27,6 +27,19 @@ namespace Parity
         static readonly Color ColCap = new Color(0.10f, 0.82f, 0.48f);
         static readonly Color Panel = new Color(0.04f, 0.05f, 0.07f, 0.88f);
 
+        /// <summary>One crowd from above (a world-in-miniature view): every agent coloured against
+        /// the cap, and the ground this panel's camera draws lit, so what happens behind the
+        /// viewer is on screen too. Repainted ten times a second.</summary>
+        sealed class Map
+        {
+            public Texture2D Tex;
+            public Color32[] Buf;
+            public int W, H, Over, Fixed;
+            public float Next;
+        }
+        readonly Map mapL = new Map(), mapR = new Map();
+        readonly Plane[] mapPlanes = new Plane[6];
+
         static readonly Color[] TierCol =
         {
             new Color(0.42f, 0.74f, 1.00f), new Color(0.38f, 0.85f, 0.62f),
@@ -75,7 +88,15 @@ namespace Parity
                 return;
             }
             Panels(d, half);
-            float ch = 9 * line + 4 * 26 + 2 * pad + 52;
+            float mw = Mathf.Min(260f, half - 310f);
+            if (mw > 150f)
+            {
+                MiniMap(new Rect(12, PanelH + 18, mw, 200), mapL, d, d.CoOp ? d.Par : d.Base, d.CamL,
+                        d.CoOp ? "PARITY, viewer 1: whole crowd" : "MassLOD: the whole crowd", d.CoOp ? ColPar : ColBase);
+                MiniMap(new Rect(w - mw - 12, PanelH + 18, mw, 200), mapR, d, d.Par, d.CamR,
+                        d.CoOp ? "PARITY, viewer 2: whole crowd" : "PARITY: the whole crowd", ColPar);
+            }
+            float ch = 9 * line + 5 * 26 + 2 * pad + 52;
             float cw = Mathf.Min(420, half - 24);
             Controls(new Rect(12, h - ch - 10, cw, ch), d);
             Trace(new Rect(w - TraceW - 34, h - 196 - line, TraceW + 22, 186 + line), d);
@@ -94,7 +115,7 @@ namespace Parity
                           $"{d.Spec.Title}   |   {d.Agents} agents per side   |   same seed, camera and set", small);
                 GUI.Label(new Rect(t.x + pad, t.y + 3 + line, t.width - 2 * pad, line + 2), d.FreeCam
                               ? "flying: WASD move, Q/E down/up, right-drag or arrows look, Shift fast, wheel speed, F orbit"
-                              : "F fly   T tag the person mid-view   1 go to them   2 go away   P pause   C colour   H hide", small);
+                              : "F fly   T tag a person   1 go to them   2 go away   P pause   C colour   L ledger   H hide", small);
                 if (!d.CoOp) Scoreboard(new Rect(x0, h - 54 - (7 * line + 2 * pad), x1 - x0, 7 * line + 2 * pad), d);
             }
             var bm = BenchmarkRunner.Instance;
@@ -254,7 +275,7 @@ namespace Parity
             i = 0;
             if (!d.CoOp)
             {
-                Title(r, "PARITY", ColPar);
+                Title(r, p.Uncapped ? "PARITY  -  error ledger OFF" : "PARITY", ColPar);
                 ParityRows(r, ref i, d, p);
                 Row(r, i++, $"visible pops {popP.PerAgentMinute,5:F1}/agent-min   worst agent " +
                             $"{popP.WorstWindow,2} in 2 s  ({bound})" +
@@ -412,6 +433,14 @@ namespace Parity
             if (GUI.Button(new Rect(x + 2 * (bw3 + 6), y, bw3, 22), d.Occlusion ? "occlusion on" : "occlusion off"))
                 d.Occlusion = !d.Occlusion;
             y += 26;
+            // off: PARITY's allocator runs without the cap and drifts like MassLOD; back on, every
+            // agent past the cap has no headroom and is restored at once, whatever the budget
+            if (GUI.Button(new Rect(x, y, bw3, 22), d.Par.Uncapped ? "ledger: OFF" : "ledger: on"))
+                d.SetLedger(d.Par.Uncapped);
+            GUI.Label(new Rect(x + bw3 + 10, y + 3, w - bw3 - 10, line),
+                      d.Par.Uncapped ? "PARITY drifts like MassLOD: turn on to repair" : "turn off to let PARITY drift, on to repair",
+                      small);
+            y += 26;
             if (d.GeoMs != null)
             {
                 var g = d.GeoMs;
@@ -437,7 +466,7 @@ namespace Parity
         {
             switch (l)
             {
-                case Look.Divergence: return "col: err";
+                case Look.Divergence: return "col: limit";
                 case Look.Tiers: return "col: tier";
                 default: return "col: people";
             }
@@ -467,6 +496,110 @@ namespace Parity
             Key(x, y, ColPar, $"PARITY max   {d.Par.MaxDivergence(),7:F2}   cap {d.Cap:F2}"); y += line;
             Key(x, y, ColOne, $"one person   {d.Par.TrackedD,7:F2}   restored {d.Par.TrackedRestores}x"); y += line;
             Key(x, y, ColOneBase, $"same, MassLOD {d.Base.Dmeas[d.Par.Tracked],6:F2}   never restored");
+        }
+
+        void MiniMap(Rect area, Map m, Director d, CrowdWorld w, Camera cam, string title, Color tc)
+        {
+            var size = d.Spec.Size;
+            float inner = area.width - 2 * pad;
+            float s = Mathf.Min(inner / size.x, area.height / size.y);
+            float gw = size.x * s, gh = size.y * s;
+            int tw = Mathf.Clamp(Mathf.RoundToInt(gw), 8, 512), th = Mathf.Clamp(Mathf.RoundToInt(gh), 8, 512);
+            if (m.Tex == null || m.W != tw || m.H != th)
+            {
+                m.Tex = new Texture2D(tw, th, TextureFormat.RGBA32, false)
+                        { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+                m.Buf = new Color32[tw * th];
+                m.W = tw; m.H = th; m.Next = 0f;
+            }
+            if (Event.current.type == EventType.Repaint && Time.realtimeSinceStartup >= m.Next)
+            {
+                m.Next = Time.realtimeSinceStartup + 0.1f;
+                PaintMap(m, w, cam, size, d.Cap);
+            }
+
+            var r = new Rect(area.x, area.y, inner + 2 * pad, pad + line + 4 + gh + 4 + 3 * line + pad);
+            Box(r, Panel);
+            float x = r.x + pad, y = r.y + pad - 2;
+            var prev = mono.normal.textColor;
+            mono.normal.textColor = tc;
+            GUI.Label(new Rect(x, y, inner, line), title, mono);
+            mono.normal.textColor = prev;
+            y += line + 6;
+            GUI.DrawTexture(new Rect(x + (inner - gw) * 0.5f, y, gw, gh), m.Tex);
+            y += gh + 4;
+            float kw = inner / 4f;
+            Swatch(x, y, CrowdRenderer.Calm, "under");
+            Swatch(x + kw, y, CrowdRenderer.Near, "near");
+            Swatch(x + 2 * kw, y, CrowdRenderer.Over, "over");
+            Swatch(x + 3 * kw, y, CrowdRenderer.Fixed, "fixed");
+            y += line;
+            GUI.Label(new Rect(x, y, inner, line), w.Mode == Policy.Parity
+                          ? $"{m.Over} over the cap   {m.Fixed} fixed in 1.5 s"
+                          : $"{m.Over} over the cap   never fixed", small);
+            y += line;
+            GUI.Label(new Rect(x, y, inner, line), "lit ground: what this camera draws", small);
+        }
+
+        void Swatch(float x, float y, Color c, string s)
+        {
+            Box(new Rect(x, y + 4, 9, 9), c);
+            GUI.Label(new Rect(x + 13, y, 60, line), s, small);
+        }
+
+        void PaintMap(Map m, CrowdWorld w, Camera cam, Vector2 size, float cap)
+        {
+            int W = m.W, H = m.H;
+            var b = m.Buf;
+            // the renderer's own cull test (CrowdRenderer.Draw): ground drawn by this camera is lit
+            GeometryUtility.CalculateFrustumPlanes(cam, mapPlanes);
+            var dark = new Color32(14, 16, 22, 255);
+            var lit = new Color32(48, 56, 72, 255);
+            for (int y = 0; y < H; y++)
+            {
+                float wz = (y + 0.5f) / H * size.y;
+                for (int x = 0; x < W; x++)
+                {
+                    var q = new Vector3((x + 0.5f) / W * size.x, 0.9f, wz);
+                    bool seen = true;
+                    for (int f = 0; f < 6 && seen; f++) seen = mapPlanes[f].GetDistanceToPoint(q) >= -1.2f;
+                    b[y * W + x] = seen ? lit : dark;
+                }
+            }
+            // the quiet agents first, so red and green are never hidden under slate
+            m.Over = 0; m.Fixed = 0;
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < w.N; i++)
+                {
+                    bool over = w.Dmeas[i] > cap + 1e-4f;
+                    float fresh = CrowdRenderer.Fresh(w, i);
+                    bool loud = over || fresh > 0f;
+                    if (pass == 0)
+                    {
+                        if (over) m.Over++;
+                        if (fresh > 0f) m.Fixed++;
+                        if (loud) continue;
+                    }
+                    else if (!loud) continue;
+                    Color32 c = CrowdRenderer.LimitColour(w.Dmeas[i] / (cap + 1e-4f), fresh);
+                    int px = (int)(w.Pos[i].x / size.x * W), py = (int)(w.Pos[i].y / size.y * H);
+                    for (int dy = 0; dy < 2; dy++)
+                        for (int dx = 0; dx < 2; dx++)
+                        {
+                            int xx = px + dx, yy = py + dy;
+                            if (xx >= 0 && xx < W && yy >= 0 && yy < H) b[yy * W + xx] = c;
+                        }
+                }
+            var cp = cam.transform.position;
+            int cx = (int)(cp.x / size.x * W), cy = (int)(cp.z / size.y * H);
+            for (int dy = -2; dy <= 2; dy++)
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    int xx = cx + dx, yy = cy + dy;
+                    if (xx >= 0 && xx < W && yy >= 0 && yy < H) b[yy * W + xx] = new Color32(255, 255, 255, 255);
+                }
+            m.Tex.SetPixels32(b);
+            m.Tex.Apply(false);
         }
 
         void Key(float x, float y, Color c, string s)

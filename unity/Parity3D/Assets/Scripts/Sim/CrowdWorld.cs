@@ -40,6 +40,10 @@ namespace Parity
         public float[] SpeedScale, LatBias;  // decoded behaviour heads
         public float[] JointBlend;           // decoded gait, consumed by the renderer
         public float[] Speed, Sig, Phase, Dmeas, CoreS, CoreLen;
+        /// <summary>Frame of each agent's last reconciliation, for the demo's repair flash. A
+        /// record only: nothing that decides reads it.</summary>
+        public int[] RepairedAt;
+        public int Frame => frame;
         public Vector2[] CoreFrom;
         public bool[] InView;
         /// <summary>Context band from local crowd density, standing in for sim/invariant.py's
@@ -292,6 +296,7 @@ namespace Parity
             Heading = new float[n]; Walk = new float[n];
             Speed = new float[n]; Sig = new float[n]; Phase = new float[n];
             Dmeas = new float[n]; CoreS = new float[n]; CoreLen = new float[n];
+            RepairedAt = new int[n]; System.Array.Fill(RepairedAt, int.MinValue / 2);
             InView = new bool[n]; SimTier = new sbyte[n]; VisTier = new sbyte[n]; Ctx = new sbyte[n];
             Latent = new float[n * LatentDim];
             SpeedScale = new float[n]; LatBias = new float[n]; JointBlend = new float[n];
@@ -957,6 +962,7 @@ namespace Parity
                     Pos[i] = CoreP[i];
                     Ledger.Reset(i);
                     Dmeas[i] = 0f;
+                    RepairedAt[i] = frame;
                     Restorations++; Promotes++;
                     if (i == Tracked) TrackedRestores++;
                 }

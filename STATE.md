@@ -230,6 +230,17 @@
     - Scripted check (`-shotFollow`, 10 s away, person #476): drift added MassLOD +20.30 vs PARITY +19.44. Peak 21.27 (never repaired) vs 3.97 (repaired 5x). Now 21.32 vs 0.00.
     - So PARITY also cuts an unseen person's detail; it repairs them before the cap.
     - Why no "ghost" of the full-detail self: goals are redrawn from one shared RNG per world on arrival, so trajectories separate chaotically. Distance from a reference world would not isolate the camera's effect; per-person drift in nats does.
+- **Demo: drift against the limit, made visible (2026-11-19; user: make the PARITY vs MassLOD difference visual, macro scale).** Demo and HUD only; no allocator, ledger or bench change; SMOKE PASS.
+  - `col: limit` (the old `col: err` look, C key): body slate within the cap, amber past half, red over it (the scoreboard's `Dmeas > cap + 1e-4`); a ledger repair flashes green. Natural look: solid red ring over the cap; a green ring spreads from every repair in both looks. `CrowdWorld.RepairedAt` records each reconciliation's frame (read only by the demo).
+  - World-in-miniature map per panel (Hud): every agent coloured against the cap, the ground the camera draws lit (the renderer's cull test), counts over the cap and repairs in 1.5 s.
+  - `ledger: on/OFF` button and L key (`Director.SetLedger`, `CrowdWorld.Uncapped`): off, PARITY's allocator runs uncapped and drifts; on, every agent past the cap has no headroom and is restored at once. The invariant-3 counter and scoreboard shares restart 5 frames after it comes back on.
+  - Launch options for stills: `-scene`, `-agents`, `-look people|limit|tier`, `-budgetFrac`, `-budgetMs`, `-ledgerOff f`, `-ledgerOn f`, `-shotAlso a,b`.
+  - Findings (plaza, stills only, not a benchmark):
+    - At 1200 agents (the default) PARITY never uses the surrogate (0 restorations), so it has nothing to repair; MassLOD 119 over the cap by frame 300. At 2500 matched: MassLOD 2453/2500 over, PARITY 0, still no repairs.
+    - **The matched budget is unstable across launches:** MassLOD's predicted spend at 6000 agents came out 2.68, 2.91, 3.30, 5.78 and 8.74 ms in five launches (10000: 8.74, 6.49), while its measured crowd step stayed ~5.3 ms. When it is high, PARITY keeps every behaviour live and drops meshes to impostors instead, so the repair story vanishes. Cause not investigated (start-up calibration in `Director.Calibrate`).
+    - `-budgetFrac` 0.25/0.15 gives 20.1/7.6 ms: too loose, no surrogates.
+    - **Reliable setting: 6000 agents, `-budgetMs 3`** (2/2 launches): feasible, slack 0.00, ~70% surrogates, ledger off -> 3474 over the cap by frame 880, back on -> 0 over and 4668 repaired within 15 frames, invariant 3 at 0 after.
+  - Slide stills in `EL/el_topic/demo_limit_*.png`.
 - **IEEE Access paper on the LLM drift cap (2026-10-13; patent parked, Palace out of the paper, ICIIPC skipped; LOCAL ONLY).**
   - **Threat found.** Station has 576 contexts and museum 648, against 700-2300 model calls per run. With a reply cache for every policy (`Run(cache=True)`: a decision at an answered context is drawn from the cached reply, ends the stretch, and nobody asks again), 87-99% of decisions are cached and every policy ties.
   - **Fix: per-person memory in the prompt.**

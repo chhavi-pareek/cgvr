@@ -138,7 +138,21 @@ namespace Parity
         void Awake()
         {
             Instance = this;
-            Agents = Spec.DefaultAgents;
+            // -scene plaza|concourse|corridor|palace, -agents N, -look people|limit|tier: the
+            // starting state, for scripted stills (-shot) and for opening a demo where it is wanted
+            if (Arg("-scene") is string sc)
+            {
+                int k = System.Array.IndexOf(new[] { "plaza", "concourse", "corridor", "palace" }, sc);
+                if (k < 0 && sc == "hub") k = 1;
+                if (k >= 0) Kind = (SceneKind)k;
+            }
+            Agents = Arg("-agents") is string a ? int.Parse(a) : Spec.DefaultAgents;
+            if (Arg("-look") is string lk) Look = lk == "limit" ? Look.Divergence : lk == "tier" ? Look.Tiers : Look.Natural;
+            // -budgetFrac f / -budgetMs t: PARITY's budget as a share of its own tier span, or in
+            // milliseconds, instead of matched to MassLOD's predicted spend (which follows the
+            // start-up calibration and moves 2.7-8.7 ms between launches at 6000 agents)
+            if (Arg("-budgetFrac") is string bf) { Budget = BudgetMode.Fraction; BudgetFrac = float.Parse(bf, System.Globalization.CultureInfo.InvariantCulture); }
+            if (Arg("-budgetMs") is string bt) { Budget = BudgetMode.Absolute; TargetMs = float.Parse(bt, System.Globalization.CultureInfo.InvariantCulture); }
             Cap = Spec.Cap;
             EnsureBuilt();
         }
@@ -348,11 +362,24 @@ namespace Parity
             if (kb.pKey.wasPressedThisFrame) Paused = !Paused;
             if (kb.hKey.wasPressedThisFrame) ShowHud = !ShowHud;
             if (kb.cKey.wasPressedThisFrame) Look = (Look)(((int)Look + 1) % 3);
+            if (kb.lKey.wasPressedThisFrame && Par != null) SetLedger(Par.Uncapped);
             if (kb.tKey.wasPressedThisFrame) Tag();
             if (kb.xKey.wasPressedThisFrame) Follow = -1;
             if (kb.digit1Key.wasPressedThisFrame) GoTo();
             if (kb.digit2Key.wasPressedThisFrame) GoAway();
         }
+
+        /// <summary>PARITY's error ledger off (its allocator runs uncapped and drifts like MassLOD)
+        /// or back on, which restores every agent past the cap at once. Back on, the invariant-3
+        /// counter and both scoreboard shares restart once the repair has gone through (the
+        /// pipelined decision lands a frame or two later), so they count from the repair.</summary>
+        public void SetLedger(bool on)
+        {
+            if (Par == null) return;
+            Par.Uncapped = !on;
+            ledgerSettle = on ? 5 : -1;
+        }
+        int ledgerSettle = -1;
 
         public void Tag()
         {
@@ -468,7 +495,8 @@ namespace Parity
 
         // -shot <file.png> [-shotFrame n] [-shotFly | -shotFollow]: a still of the running demo, to
         // check the layout and for slides, then quit; -shotFly takes the free camera in toward the
-        // crowd halfway there, as F and W would
+        // crowd halfway there, as F and W would. -shotAlso a,b,..: more stills at those frames, as
+        // <file>_<frame>.png. -ledgerOff f / -ledgerOn f: PARITY's ledger off or back on at frame f.
         int shotFrames;
 
         static string Arg(string key)
@@ -499,6 +527,11 @@ namespace Parity
                 if (shotFrames == 2 * at / 5) GoAway();
                 if (shotFrames == 4 * at / 5) GoTo();
             }
+            if (Arg("-ledgerOff") is string lo && shotFrames == int.Parse(lo)) SetLedger(false);
+            if (Arg("-ledgerOn") is string ln && shotFrames == int.Parse(ln)) SetLedger(true);
+            if (Arg("-shotAlso") is string also &&
+                System.Array.IndexOf(also.Split(','), shotFrames.ToString()) >= 0)
+                ScreenCapture.CaptureScreenshot(System.IO.Path.ChangeExtension(path, null) + $"_{shotFrames}.png");
             if (shotFrames == at) ScreenCapture.CaptureScreenshot(path);
             if (shotFrames == at + 10) Application.Quit();
         }
@@ -600,6 +633,7 @@ namespace Parity
             }
             TraceHead = (TraceHead + 1) % TraceBase.Length;
 
+            if (ledgerSettle > 0 && --ledgerSettle == 0) { Par.CapBreaches = 0; overCap = -1f; }
             if (overCap != Cap) { overCap = Cap; baseOverSum = parOverSum = overSeen = 0; }
             BaseOverNow = Over(Base, Cap);
             ParOverNow = Over(Par, Cap);

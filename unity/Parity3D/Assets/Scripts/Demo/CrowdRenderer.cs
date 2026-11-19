@@ -8,8 +8,9 @@
 //
 // The animation axis freezes the limbs, and the behaviour axis is what stops the agent
 // steering at all. Divergence shows as a glowing ring on the ground (natural look) or as the
-// body colour (divergence look), so the baseline's crowd lights up and stays lit while
-// PARITY's flares and is cleared by restoration.
+// body colour against the cap (limit look: slate within it, amber past half, red over it), so
+// the baseline's crowd turns red and stays red. A ledger repair flashes green and sends out a
+// green ring in both looks, so PARITY's fixes can be watched as they happen.
 //
 // Director.CalibrateGeometry times Draw + render + GPU sync per geometry tier, so the
 // allocator pays for mesh detail in measured milliseconds rather than getting it for free.
@@ -151,6 +152,27 @@ namespace Parity
             new Color(0.70f, 0.70f, 0.78f),   // tier 3 surrogate
         };
         static readonly Color Hot = new Color(1f, 0.16f, 0.08f);
+        public static readonly Color Calm = new Color(0.64f, 0.72f, 0.84f);
+        public static readonly Color Near = new Color(1f, 0.68f, 0.12f);
+        public static readonly Color Over = Hot;
+        public static readonly Color Fixed = new Color(0.15f, 1f, 0.45f);
+        public const int FlashFrames = 90;
+
+        /// <summary>Against the cap: slate up to half of it, amber towards it, red past it; a
+        /// fresh repair (fresh 1 -> 0 over 1.5 s) shows green fading back.</summary>
+        public static Color LimitColour(float ratio, float fresh)
+        {
+            Color c = ratio > 1f ? Over : ratio > 0.5f ? Color.Lerp(Calm, Near, (ratio - 0.5f) * 2f) : Calm;
+            return fresh > 0f ? Color.Lerp(c, Fixed, fresh) : c;
+        }
+
+        /// <summary>1 on the frame the ledger repaired agent i, falling to 0 over FlashFrames.</summary>
+        public static float Fresh(CrowdWorld w, int i)
+        {
+            if (w.RepairedAt == null) return 0f;
+            int age = w.Frame - w.RepairedAt[i];
+            return age >= 0 && age < FlashFrames ? 1f - age / (float)FlashFrames : 0f;
+        }
 
         /// <summary>0..1 on a log scale against the cap: the whole story is how far up this goes
         /// and whether it ever comes back down.</summary>
@@ -188,15 +210,16 @@ namespace Parity
                 if (outside) continue;
                 Drawn++;
                 float heat = Heat(w, i);
+                float ratio = w.Dmeas[i] / (Cap + 1e-4f), fresh = Fresh(w, i);   // the scoreboard's "over"
                 Vector4 cShirt = shirt[i], cLegs = trousers[i], cSkin = skin[i], cHair = hair[i];
                 float glow = 0f;
                 if (Look == Look.Natural) glow = 0.12f * heat;
-                else
+                else if (Look == Look.Divergence)
                 {
-                    Color tint = TierTint[w.Beh[i]];
-                    if (Look == Look.Divergence) tint = Color.Lerp(tint, Hot, heat);
-                    cShirt = cLegs = (Vector4)tint.linear;
+                    cShirt = cLegs = (Vector4)LimitColour(ratio, fresh).linear;
+                    glow = Mathf.Max(ratio > 1f ? 0.2f : 0f, 0.5f * fresh);
                 }
+                else cShirt = cLegs = (Vector4)TierTint[w.Beh[i]].linear;
 
                 int g = geoT[i];
                 float k = height[i];
@@ -243,13 +266,19 @@ namespace Parity
                     }
                 }
 
-                // ground decal: contact shadow always, divergence ring in the natural look
+                // ground decal: contact shadow always; in the natural look a divergence ring that
+                // turns solid red past the cap; in both, a green ring that spreads from a repair
+                Color ringC; float ringH, ringK = 1.3f;
+                if (fresh > 0f) { ringC = Fixed; ringH = fresh; ringK = 1.3f + 1.7f * (1f - fresh); }
+                else if (Look != Look.Natural) { ringC = Hot; ringH = 0f; }
+                else if (ratio > 1f) { ringC = Hot; ringH = 1f; }
+                else { ringC = Color.Lerp(new Color(1f, 0.62f, 0.12f), Hot, heat); ringH = Mathf.Min(heat * 1.3f, 0.55f); }
                 var dcl = streams[(int)S.Decal];
                 ref var dm = ref dcl.M[dcl.N];
-                Fill(ref dm, p + new Vector3(0f, 0.012f, 0f), 1f, 0f, 1.3f, Vector3.zero,
+                Fill(ref dm, p + new Vector3(0f, 0.012f, 0f), 1f, 0f, ringK, Vector3.zero,
                      Vector3.right, Vector3.up, Vector3.forward);
-                dcl.C[dcl.N] = (Vector4)Color.Lerp(new Color(1f, 0.62f, 0.12f), Hot, heat).linear;
-                dcl.H[dcl.N] = Look == Look.Natural ? Mathf.Clamp01(heat * 1.3f) : 0f;
+                dcl.C[dcl.N] = (Vector4)ringC.linear;
+                dcl.H[dcl.N] = ringH;
                 if (++dcl.N == Batch) Flush(dcl, cam);
             }
             for (int s = 0; s < streams.Length; s++) Flush(streams[s], cam);
