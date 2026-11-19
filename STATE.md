@@ -241,6 +241,17 @@
     - `-budgetFrac` 0.25/0.15 gives 20.1/7.6 ms: too loose, no surrogates.
     - **Reliable setting: 6000 agents, `-budgetMs 3`** (2/2 launches): feasible, slack 0.00, ~70% surrogates, ledger off -> 3474 over the cap by frame 880, back on -> 0 over and 4668 repaired within 15 frames, invariant 3 at 0 after.
   - Slide stills in `EL/el_topic/demo_limit_*.png`.
+- **Door-flow test: does where the viewer faces change the crowd's outcome? (2026-11-19; user: "go ahead"). PREDICTIONS RECORDED BEFORE ANY OUTCOME RUN.**
+  - Harness `Assets/Editor/ParityDoorFlow.cs` (headless, `-executeMethod ParityDoorFlow.Run`). One camera position, two headings: watch (facing the way out) and away (turned round). Per seed, in lockstep: reference (MassLOD with every band and cap removed: all agents full behaviour and navigation every frame; camera-independent), MassLOD, PARITY (budget matched each frame to its MassLOD twin's predicted spend), PARITY with the ledger off.
+  - Corridor: N 260 (default), camera (12, 5), watch = facing +x (door at x 30, 18 m ahead); outcome O = people crossing x = 30.3 left to right per minute, frames 1800-7200. Palace: N 8000 (default, balanced plan), camera focus - (0, 60) = (320, 230), watch = facing the seat blocks (+y); outcome O = people out at 10 min (frame 36000), also 5 min and by gate. Seeds 1, 2, 3. Calibration on 2000 agents (`-doorCal 2000`).
+  - Pilot (step times and tier shares only, no outcome read): calibrating on 200 agents gives non-monotone tier costs and a per-agent floor of ~7 us (palace: PARITY infeasible at a 50.8 ms matched budget); on 2000 agents the floor is ~1 us and costs are near monotone. Even so, in the palace PARITY is infeasible on every frame at the matched budget (floor ~8 ms for 8000 agents against MassLOD's predicted 6.1-6.6 ms; measured steps PARITY ~5.0 ms, MassLOD ~6.6 ms), its behaviour tiers measure ~0 cost so it uses 0% surrogates and saves on navigation instead. MassLOD: 79% surrogates in the palace. Corridor: neither uses surrogates (PARITY budget 0.39 ms). So in the palace this tests PARITY as it runs, not PARITY at equal cost; in this Unity model dropping navigation accrues no divergence, so the ledger cannot see it.
+  - Definitions: V_p = (O_away - O_watch) / O_ref (same seed); E_p,h = (O_p,h - O_ref) / O_ref.
+  - **H1 (palace):** |V_masslod| >= 5% with the same sign in 3/3 seeds.
+  - **H2 (palace):** |V_parity| < |V_masslod| in 3/3 seeds.
+  - **H3 (palace):** |E_parity| < |E_masslod| in >= 5 of 6 seed-heading pairs.
+  - **H4 (corridor):** |V_masslod| >= 5% with the same sign in 3/3 seeds.
+  - **H5 (corridor):** |E_parity| < |E_masslod| in >= 5 of 6 seed-heading pairs.
+  - parity_off: reported only (no surrogates in the pilot, so no ledger effect is expected). Outputs `bench/logs/doorflow/{corridor,palace}.csv` and `.log`.
 - **IEEE Access paper on the LLM drift cap (2026-10-13; patent parked, Palace out of the paper, ICIIPC skipped; LOCAL ONLY).**
   - **Threat found.** Station has 576 contexts and museum 648, against 700-2300 model calls per run. With a reply cache for every policy (`Run(cache=True)`: a decision at an answered context is drawn from the cached reply, ends the stretch, and nobody asks again), 87-99% of decisions are cached and every policy ties.
   - **Fix: per-person memory in the prompt.**
