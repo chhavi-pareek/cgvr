@@ -13,7 +13,24 @@ namespace Parity
         const int TraceW = 340, TraceH = 84;
         Texture2D trace, px;
         Color32[] buf;
-        GUIStyle head, small, mono;
+        GUIStyle head, small, mono, big;
+        Texture2D egTex;
+        Color32[] egBuf;
+        const int EgH = 150;
+        static readonly Color ColRef = new Color(0.74f, 0.77f, 0.81f);
+        // ParityDoorFlow -doorCurve: the demo's own palace crowd (world seed 1, spawn 12345,
+        // 8000 agents) at full detail, people still inside every 10 s from the start
+        // (bench/logs/doorflow/palace_curve.csv). Empty: not recorded.
+        const int PalaceRefAgents = 8000;
+        static readonly int[] PalaceRefInside =
+        {
+            8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 8000, 7993, 7983,
+            7949, 7910, 7865, 7807, 7747, 7710, 7663, 7619, 7588, 7515, 7459, 7394, 7267, 7158, 7055,
+            6937, 6845, 6724, 6597, 6492, 6356, 6237, 6097, 5961, 5834, 5719, 5597, 5472, 5337, 5216,
+            5096, 4970, 4843, 4717, 4588, 4473, 4352, 4216, 4089, 3970, 3870, 3752, 3619, 3519, 3430,
+            3338, 3234, 3177, 3093, 3001, 2910, 2812, 2724, 2627, 2545, 2456, 2364, 2266, 2182, 2095,
+            2003, 1915, 1829, 1737, 1632, 1549, 1462, 1365, 1300, 1222, 1149, 1065, 975, 894, 812
+        };
         bool styled;
         int line = 15, pad = 9;
         // panels are laid out for a 1080-line screen and scaled up on a denser one (a Retina
@@ -66,6 +83,8 @@ namespace Parity
                                    normal = { textColor = new Color(0.72f, 0.74f, 0.80f) } };
             mono = new GUIStyle { fontSize = fs, wordWrap = false, font = mf,
                                   normal = { textColor = new Color(0.90f, 0.92f, 0.96f) } };
+            big = new GUIStyle { fontSize = 2 * fs + 4, fontStyle = FontStyle.Bold, wordWrap = false,
+                                 normal = { textColor = Color.white } };
         }
 
         int PanelH => pad + line + 6 * line + 4 * (line - 3) + pad;
@@ -99,7 +118,19 @@ namespace Parity
             float ch = 9 * line + 5 * 26 + 2 * pad + 52;
             float cw = Mathf.Min(420, half - 24);
             Controls(new Rect(12, h - ch - 10, cw, ch), d);
-            Trace(new Rect(w - TraceW - 34, h - 196 - line, TraceW + 22, 186 + line), d);
+            bool egress = d.Spec.Kind == SceneKind.Palace && !d.CoOp;
+            if (egress)
+            {
+                float eh = 2 * pad + line + EgH + 1 + line + 2 + 3 * line;
+                Egress(new Rect(w - TraceW - 34, h - eh - 10, TraceW + 22, eh), d);
+                if (d.EgressCount > 0)
+                {
+                    float bx = mw > 150f ? 24 + mw : 12, bw = Mathf.Min(430f, half - bx - 12), bh = 3 * line + 14;
+                    Banner(new Rect(bx, PanelH + 18, bw, bh), d, Director.Inside(d.Base), ColBase, "MassLOD");
+                    Banner(new Rect(w - (mw > 150f ? 24 + mw : 12) - bw, PanelH + 18, bw, bh), d, Director.Inside(d.Par), ColPar, "PARITY");
+                }
+            }
+            else Trace(new Rect(w - TraceW - 34, h - 196 - line, TraceW + 22, 186 + line), d);
             if (d.Follow >= 0 && !d.CoOp && d.Follow < d.Par.N)
             {
                 Marker(d.CamL, d.Base, d.Follow, d.Cap);
@@ -115,7 +146,7 @@ namespace Parity
                           $"{d.Spec.Title}   |   {d.Agents} agents per side   |   same seed, camera and set", small);
                 GUI.Label(new Rect(t.x + pad, t.y + 3 + line, t.width - 2 * pad, line + 2), d.FreeCam
                               ? "flying: WASD move, Q/E down/up, right-drag or arrows look, Shift fast, wheel speed, F orbit"
-                              : "F fly   T tag a person   1 go to them   2 go away   P pause   C colour   L ledger   H hide", small);
+                              : "F fly   T tag   1 go to them   2 go away   P pause   C colour   L ledger   G faster   H hide", small);
                 if (!d.CoOp) Scoreboard(new Rect(x0, h - 54 - (7 * line + 2 * pad), x1 - x0, 7 * line + 2 * pad), d);
             }
             var bm = BenchmarkRunner.Instance;
@@ -600,6 +631,113 @@ namespace Parity
                 }
             m.Tex.SetPixels32(b);
             m.Tex.Apply(false);
+        }
+
+        // -- palace egress: the outcome a digital twin is for ------------------------------
+
+        static float RefAt(Director d, float seconds)
+        {
+            var r = PalaceRefInside;
+            if (r.Length == 0 || d.Agents != PalaceRefAgents) return -1f;
+            float k = seconds / 10f;
+            int i = Mathf.Clamp((int)k, 0, r.Length - 1), j = Mathf.Min(i + 1, r.Length - 1);
+            return Mathf.Lerp(r[i], r[j], Mathf.Clamp01(k - i));
+        }
+
+        static string Off(int inside, float rf)
+        {
+            if (rf < 0f) return "";
+            float e = (inside - rf) / Mathf.Max(rf, 1f);
+            return Mathf.Abs(e) < 0.005f ? "matches it" : $"{Mathf.Abs(e) * 100f:F0}% too {(e < 0f ? "few" : "many")}";
+        }
+
+        /// <summary>One crowd's headline: how many people it says are still inside, and how far
+        /// that is from the full-detail crowd at the same moment.</summary>
+        void Banner(Rect r, Director d, int inside, Color c, string who)
+        {
+            Box(r, Panel);
+            Box(new Rect(r.x, r.y, 4, r.height), c);
+            float t = d.Par.Frame * CrowdWorld.Dt, rf = RefAt(d, t);
+            GUI.Label(new Rect(r.x + pad + 4, r.y + 4, r.width, 2 * line), $"{inside:N0} still inside", big);
+            string sub = rf < 0f
+                ? $"{who} at {t / 60f:F1} min   (no full-detail recording for {d.Agents} agents)"
+                : $"{who} at {t / 60f:F1} min   full-detail crowd: {rf:N0}   {Off(inside, rf)}";
+            GUI.Label(new Rect(r.x + pad + 4, r.y + 8 + 2 * line, r.width, line), sub, small);
+        }
+
+        void Egress(Rect r, Director d)
+        {
+            Box(r, Panel);
+            float x = r.x + pad, y = r.y + pad;
+            GUI.Label(new Rect(x, y, r.width, line), d.SimSpeed > 1 ? $"people still inside the forecourt   (running {d.SimSpeed}x, G)"
+                                                                     : "people still inside the forecourt   (G: run faster)", small);
+            y += line;
+            if (egTex == null)
+            {
+                egTex = new Texture2D(TraceW, EgH, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+                egBuf = new Color32[TraceW * EgH];
+            }
+            int n = Mathf.Max(d.Agents, 1);
+            var bg = new Color32(12, 14, 18, 255);
+            for (int i = 0; i < egBuf.Length; i++) egBuf[i] = bg;
+            var grid = new Color32(44, 48, 56, 255);
+            for (int m = 5; m < 15; m += 5) { int gx = EX(m * 6f); for (int yy = 0; yy < EgH; yy += 3) ESet(gx, yy, grid); }
+            for (int xx = 0; xx < TraceW; xx += 3) ESet(xx, EY(n * 0.5f, n), grid);
+            bool hasRef = PalaceRefInside.Length > 0 && d.Agents == PalaceRefAgents;
+            if (hasRef) ELine(PalaceRefInside, PalaceRefInside.Length, n, ColRef, true);
+            ELine(d.InsideBase, d.EgressCount, n, ColBase, false);
+            ELine(d.InsidePar, d.EgressCount, n, ColPar, false);
+            float t = d.Par.Frame * CrowdWorld.Dt;
+            int nowX = EX(t / 10f);
+            for (int yy = 0; yy < EgH; yy += 2) ESet(nowX, yy, new Color32(210, 214, 220, 255));
+            if (Event.current.type == EventType.Repaint) { egTex.SetPixels32(egBuf); egTex.Apply(false); }
+            GUI.DrawTexture(new Rect(x, y, TraceW, EgH), egTex);
+            GUI.Label(new Rect(x + 4, y + 1, 90, line), $"{n:N0}", small);
+            GUI.Label(new Rect(x + 4, y + EgH - line - 1, 90, line), "0", small);
+            y += EgH + 1;
+            for (int m = 0; m <= 15; m += 5)
+                GUI.Label(new Rect(x + EX(m * 6f) - (m == 15 ? 40 : m == 0 ? 0 : 4), y, 60, line), m == 15 ? "15 min" : m.ToString(), small);
+            y += line + 2;
+            float rf = RefAt(d, t);
+            int ib = Director.Inside(d.Base), ip = Director.Inside(d.Par);
+            EKey(x, y, ColRef, true, hasRef ? $"full-detail crowd  {rf,6:N0}   recorded, same people" : "full-detail crowd: not recorded for this many agents"); y += line;
+            EKey(x, y, ColBase, false, $"MassLOD            {ib,6:N0}   {Off(ib, rf)}"); y += line;
+            EKey(x, y, ColPar, false, $"PARITY             {ip,6:N0}   {Off(ip, rf)}");
+        }
+
+        void EKey(float x, float y, Color c, bool dashed, string s)
+        {
+            if (dashed) { Box(new Rect(x, y + 6, 4, 3), c); Box(new Rect(x + 6, y + 6, 4, 3), c); }
+            else Box(new Rect(x, y + 6, 10, 3), c);
+            GUI.Label(new Rect(x + 16, y, TraceW, line), s, mono);
+        }
+
+        static int EX(float sample) => Mathf.RoundToInt(sample / (Director.EgressSamples - 1f) * (TraceW - 1));
+        static int EY(float v, int n) => Mathf.Clamp(Mathf.RoundToInt(v / n * (EgH - 1)), 0, EgH - 1);
+
+        void ESet(int x, int y, Color32 c)
+        {
+            if (x < 0 || x >= TraceW || y < 0 || y >= EgH) return;
+            egBuf[y * TraceW + x] = c;
+        }
+
+        /// <summary>A 2 px polyline through the first count samples; dashed in 4 px steps.</summary>
+        void ELine(int[] s, int count, int n, Color c, bool dashed)
+        {
+            Color32 cc = c;
+            for (int k = 0; k + 1 < count; k++)
+            {
+                int x0 = EX(k), x1 = EX(k + 1);
+                float y0 = EY(s[k], n), y1 = EY(s[k + 1], n);
+                int prev = Mathf.RoundToInt(y0);
+                for (int px = x0; px <= x1; px++)
+                {
+                    if (dashed && (px / 4) % 2 == 1) { prev = Mathf.RoundToInt(Mathf.Lerp(y0, y1, x1 > x0 ? (px - x0) / (float)(x1 - x0) : 1f)); continue; }
+                    int py = Mathf.RoundToInt(Mathf.Lerp(y0, y1, x1 > x0 ? (px - x0) / (float)(x1 - x0) : 1f));
+                    for (int yy = Mathf.Min(prev, py); yy <= Mathf.Max(prev, py); yy++) { ESet(px, yy, cc); ESet(px, yy + 1, cc); }
+                    prev = py;
+                }
+            }
         }
 
         void Key(float x, float y, Color c, string s)

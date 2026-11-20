@@ -114,6 +114,15 @@ namespace Parity
         float prevDB, prevDP;
         int repairsAtAway;
         public int TraceHead;
+        /// <summary>Simulation steps per rendered frame (G cycles 1 / 4 / 8): the palace egress
+        /// takes minutes, so the demo can run it fast enough to watch the curves part company.</summary>
+        public int SimSpeed = 1;
+        /// <summary>Palace: people still inside every 600 frames (10 s) from the start, per crowd,
+        /// sampled as ParityDoorFlow -doorCurve samples the full-detail crowd.</summary>
+        public const int EgressSamples = 91;
+        public int[] InsideBase = new int[EgressSamples], InsidePar = new int[EgressSamples];
+        public int EgressCount;
+        CrowdWorld egressWorld;
 
         public ParityTable AllocTable;
         public double CalibFloor, BaseFloor;
@@ -154,6 +163,7 @@ namespace Parity
             // start-up calibration and moves 2.7-8.7 ms between launches at 6000 agents)
             if (Arg("-budgetFrac") is string bf) { Budget = BudgetMode.Fraction; BudgetFrac = float.Parse(bf, System.Globalization.CultureInfo.InvariantCulture); }
             if (Arg("-budgetMs") is string bt) { Budget = BudgetMode.Absolute; TargetMs = float.Parse(bt, System.Globalization.CultureInfo.InvariantCulture); }
+            if (Arg("-simSpeed") is string ss) SimSpeed = Mathf.Clamp(int.Parse(ss), 1, 16);
             Cap = Spec.Cap;
             EnsureBuilt();
         }
@@ -368,6 +378,7 @@ namespace Parity
             if (kb.lKey.wasPressedThisFrame && Par != null) SetLedger(Par.Uncapped);
             if (kb.tKey.wasPressedThisFrame) Tag();
             if (kb.xKey.wasPressedThisFrame) Follow = -1;
+            if (kb.gKey.wasPressedThisFrame) SimSpeed = SimSpeed == 1 ? 4 : SimSpeed == 4 ? 8 : 1;
             if (kb.digit1Key.wasPressedThisFrame) GoTo();
             if (kb.digit2Key.wasPressedThisFrame) GoAway();
         }
@@ -376,6 +387,23 @@ namespace Parity
         /// or back on, which restores every agent past the cap at once. Back on, the invariant-3
         /// counter and both scoreboard shares restart once the repair has gone through (the
         /// pipelined decision lands a frame or two later), so they count from the repair.</summary>
+        void RecordEgress()
+        {
+            if (egressWorld != Par) { egressWorld = Par; EgressCount = 0; }
+            if (Spec.Kind != SceneKind.Palace || CoOp) return;
+            int f = Par.Frame - 1;
+            if (f % 600 != 0 || f / 600 >= EgressSamples) return;
+            InsideBase[f / 600] = Inside(Base);
+            InsidePar[f / 600] = Inside(Par);
+            EgressCount = f / 600 + 1;
+        }
+
+        public static int Inside(CrowdWorld w)
+        {
+            var ps = (PalaceScene)w.Scene;
+            return ps.Cycles > 0 ? 0 : w.N - ps.Out;
+        }
+
         public void SetLedger(bool on)
         {
             if (Par == null) return;
@@ -603,6 +631,9 @@ namespace Parity
             SetView(Par, 0, CoOp ? CamL : CamR);
             if (CoOp) SetView(Par, 1, CamR);
 
+            for (int s = 0; s < SimSpeed; s++)
+            {
+            if (s > 0) { Base.Join(); Par.Join(); }
             // the LOD camera is the render camera: what drives the tiers is what you see
             if (!CoOp)
             {
@@ -613,6 +644,8 @@ namespace Parity
             // fraction budget sized for two views
             Par.MatchBudgetMs = Budget == BudgetMode.Matched && !CoOp ? BaseSpendMs : -1f;
             Par.Step(camXZ, yaw, lastParMs);
+            RecordEgress();
+            }
             lastBaseMs = Base.StepMs + RenderBaseMs;
             lastParMs = Par.StepMs + RenderParMs;
 

@@ -2,6 +2,7 @@
 //
 //   Unity -batchmode -nographics -projectPath <p> -executeMethod ParityDoorFlow.Run
 //         -doorScene corridor|palace -doorSeeds 1,2,3 -doorFrames N -doorOut <file.csv> [-doorPilot]
+//         [-doorCurve <file.csv>]  palace: people still inside every 10 s, per run
 //         [-coreOff]       PARITY with the old free core (CrowdWorld.CoreBound off), as before 2026-11-20
 //         -doorCalibrate   instead: measure the core's pace and chokepoint rates on a full-detail
 //                          crowd, seed 0 (never a test seed), and print them for SceneSpec
@@ -34,6 +35,7 @@ public static class ParityDoorFlow
         public Vector2[] PrevCore;
         public double StepMsSum, BudgetSum;
         public int Out5 = -1, Out10 = -1;
+        public List<int> Inside = new List<int>();
     }
 
     public static void Run()
@@ -115,6 +117,7 @@ public static class ParityDoorFlow
                         var ps = (PalaceScene)w.Scene;
                         if (f == 5 * 3600 - 1) r.Out5 = ps.Out;
                         if (f == 10 * 3600 - 1) r.Out10 = ps.Out;
+                        if (f % 600 == 0) r.Inside.Add(ps.Cycles > 0 ? 0 : w.N - ps.Out);
                     }
                 }
                 if (f % 3600 == 3599) Log($"  seed {seed}: {(f + 1) / 3600} min simulated");
@@ -140,6 +143,13 @@ public static class ParityDoorFlow
                         r.Infeasible, rest, gates) + "\n");
                 if (kind == SceneKind.Corridor) Row("door_per_min", r.Passed / ((frames - warm) / 3600.0));
                 else { Row("out_5min", r.Out5); Row("out_10min", r.Out10); }
+            }
+            if (Arg("-doorCurve") is string cp && kind == SceneKind.Palace)
+            {
+                var cv = new StringBuilder("seed,policy,heading,seconds,inside\n");
+                foreach (var r in runs)
+                    for (int k = 0; k < r.Inside.Count; k++) cv.Append($"{seed},{r.Policy},{r.Heading},{k * 10},{r.Inside[k]}\n");
+                File.AppendAllText(cp, cv.ToString());
             }
             foreach (var r in runs) r.W.Dispose();
             if (!pilot && outPath != null) File.WriteAllText(outPath, csv.ToString());
