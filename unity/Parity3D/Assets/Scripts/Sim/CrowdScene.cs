@@ -50,6 +50,7 @@ namespace Parity
                 // e_rate [0.00393 0.01033 0.05716 0.00393], ctx_freq [0 .938 .062 0]
                 ESur = ParityTable.PlazaESur, EMax = ParityTable.PlazaEMax, ERate = ParityTable.PlazaERate,
                 DefaultAgents = 1200, CamHeight = 14f,
+                CorePace = 0.9935f,   // bench/logs/doorflow/calib_plaza.log
                 JudgeAt = new Vector2(60f, 60f), JudgeDir = new Vector2(0f, 1f),
             },
             new SceneSpec
@@ -59,6 +60,7 @@ namespace Parity
                 // ctx_freq [.028 .928 .045 0]
                 ESur = 0.01315, EMax = 0.06179, ERate = new[] { 0.0201, 0.0106, 0.06179, 0.00399 },
                 DefaultAgents = 800, CamHeight = 8.5f,
+                CorePace = 0.9982f,   // calib_hub.log
                 JudgeAt = new Vector2(32f, 26f), JudgeDir = new Vector2(1f, 0f),
             },
             new SceneSpec
@@ -68,6 +70,7 @@ namespace Parity
                 // ctx_freq [0 .828 .093 .079]
                 ESur = 0.01828, EMax = 0.05098, ERate = new[] { 0.00431, 0.01202, 0.04615, 0.05098 },
                 DefaultAgents = 260, CamHeight = 11f,
+                CorePace = 0.9960f, CoreKappa = new[] { 0.05060f },   // calib_corridor.log: 182 per minute
                 JudgeAt = new Vector2(48f, 5f), JudgeDir = new Vector2(1f, 0f),
             },
             new SceneSpec
@@ -81,6 +84,8 @@ namespace Parity
                 // (docs/site/mysore_palace.md, build plan step 4)
                 ESur = 0.01315, EMax = 0.06179, ERate = new[] { 0.0201, 0.0106, 0.06179, 0.00399 },
                 DefaultAgents = 8000, CamHeight = 38f, Orbit = 150f,
+                // calib_palace.log, by gate (ExitsByGate order); the closed gates passed nobody
+                CorePace = 0.9930f, CoreKappa = new[] { 0f, 0.08306f, 0f, 0f, 0.06315f, 0.03883f, 0.03020f },
                 // on the procession lane, which no seat block covers, looking up it to the north gate
                 JudgeAt = new Vector2(302.6f, 397.1f), JudgeDir = new Vector2(0.281f, 0.960f),
             },

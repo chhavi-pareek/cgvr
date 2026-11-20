@@ -33,6 +33,7 @@ namespace Parity
         {
             if (lines.Length < m) { lines = new Line[m]; proj = new Line[m]; }
             double invTau = 1.0 / Tau, r = 2.0 * Radius, r2 = r * r;
+            int k = 0;
             for (int j = 0; j < m; j++)
             {
                 double relX = nx[j] - px, relY = ny[j] - py;
@@ -72,14 +73,19 @@ namespace Parity
                     // already overlapping: resolve within one step
                     double invDt = 1.0 / dt;
                     double wX = rvX - invDt * relX, wY = rvY - invDt * relY;
-                    double wl = Math.Sqrt(wX * wX + wY * wY), ux = wX / wl, uy = wY / wl;
+                    double wl = Math.Sqrt(wX * wX + wY * wY);
+                    // a neighbour on the very same spot moving the same way (two agents pressed
+                    // into one wall corner) gives no direction to resolve along: skip it rather
+                    // than divide by zero
+                    if (wl < 1e-12) continue;
+                    double ux = wX / wl, uy = wY / wl;
                     dirX = uy; dirY = -ux;
                     uX = (r * invDt - wl) * ux; uY = (r * invDt - wl) * uy;
                 }
-                lines[j] = new Line { Px = vx + 0.5 * uX, Py = vy + 0.5 * uY, Dx = dirX, Dy = dirY };
+                lines[k++] = new Line { Px = vx + 0.5 * uX, Py = vy + 0.5 * uY, Dx = dirX, Dy = dirY };
             }
-            int fail = Lp2(lines, m, maxSpeed, prefX, prefY, false, out rx, out ry);
-            if (fail < m) Lp3(m, fail, maxSpeed, ref rx, ref ry);
+            int fail = Lp2(lines, k, maxSpeed, prefX, prefY, false, out rx, out ry);
+            if (fail < k) Lp3(k, fail, maxSpeed, ref rx, ref ry);
         }
 
         static bool Lp1(Line[] ls, int n, double radius, double optX, double optY, bool dirOpt, out double rx, out double ry)
