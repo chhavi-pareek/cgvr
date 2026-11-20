@@ -34,6 +34,13 @@ namespace Parity
 
         public float Cap => (float)(300.0 * ESur);
 
+        /// <summary>The core's calibration (CrowdWorld.CoreBound), measured on a full-detail
+        /// crowd by ParityDoorFlow -doorCalibrate, seed 0: CorePace is uncongested progress per
+        /// unit of nominal speed, CoreKappa each chokepoint's agents per frame (the 10th-90th
+        /// percentile passage rate). 0 / null: not calibrated, the core is the free one.</summary>
+        public float CorePace;
+        public float[] CoreKappa;
+
         static readonly SceneSpec[] All =
         {
             new SceneSpec
@@ -113,7 +120,14 @@ namespace Parity
         /// <summary>Arrivals, respawns and scheduled goal changes.</summary>
         public abstract void AfterStep(CrowdWorld w, int frame, ref Rng r);
 
-        protected static bool Reached(CrowdWorld w, int i) => (w.Goal[i] - w.Pos[i]).sqrMagnitude < Arrive * Arrive;
+        /// <summary>Which chokepoint, if any, a move from -> to passes (index into
+        /// SceneSpec.CoreKappa); -1 for none.</summary>
+        public virtual int ChokeCrossed(CrowdWorld w, int i, Vector2 from, Vector2 to) => -1;
+
+        /// <summary>Where the scene reads an agent's progress: its core when the core is bound
+        /// (invariant 4), else its own position.</summary>
+        protected static Vector2 At(CrowdWorld w, int i) => w.CoreBound ? w.CoreP[i] : w.Pos[i];
+        protected static bool Reached(CrowdWorld w, int i) => (w.Goal[i] - At(w, i)).sqrMagnitude < Arrive * Arrive;
         protected static bool CoreDone(CrowdWorld w, int i) => w.CoreS[i] >= w.CoreLen[i];
     }
 
@@ -193,7 +207,7 @@ namespace Parity
                 if (w.Slot[i] < 0 && Reached(w, i))
                 {
                     // out through the far wall, back in through the arcade
-                    w.Pos[i] = new Vector2(r.Range(0f, 5f), r.Range(0f, Spec.Size.y));
+                    w.Place(i, new Vector2(r.Range(0f, 5f), r.Range(0f, Spec.Size.y)));
                     if (w.Queuer[i] && nq < qmax) { w.Slot[i] = nq; nq++; w.SetGoal(i, SlotPos(w.Slot[i])); }
                     else w.SetGoal(i, Exit(ref r));
                 }
@@ -252,15 +266,19 @@ namespace Parity
             }
         }
 
+        public override int ChokeCrossed(CrowdWorld w, int i, Vector2 from, Vector2 to) =>
+            from.x < DoorX1 && to.x >= DoorX1 ? 0 : -1;
+
         public override void AfterStep(CrowdWorld w, int frame, ref Rng r)
         {
             for (int i = 0; i < w.N; i++)
             {
-                Vector2 p = w.Pos[i];
+                Vector2 p = At(w, i);
                 switch (w.Stage[i])
                 {
                     case 0:
-                        if (Reached(w, i) || p.x >= 29.2f)
+                        // a bound core turns at the mouth itself, never short of it
+                        if (w.CoreBound ? CoreDone(w, i) : Reached(w, i) || p.x >= 29.2f)
                         {
                             // the core restarts from the mouth, not from wherever the crowd
                             // pressed this agent, so the doorway segment never touches the wall
@@ -276,9 +294,9 @@ namespace Parity
                         if (p.x > DoorX1) { w.Stage[i] = 2; w.SetGoal(i, w.Final[i]); }
                         break;   // the doorway segment is never re-seated: see the class note
                     default:
-                        if (p.x > ExitX)
+                        if (w.CoreBound ? CoreDone(w, i) : p.x > ExitX)   // a bound core stops at x = ExitX
                         {
-                            w.Pos[i] = new Vector2(r.Range(0f, 10f), r.Range(0f, 10f));
+                            w.Place(i, new Vector2(r.Range(0f, 10f), r.Range(0f, 10f)));
                             w.Final[i] = new Vector2(ExitX, r.Range(3f, 7f));
                             w.Stage[i] = 0;
                             w.SetGoal(i, Mouth(w.Pos[i].y));

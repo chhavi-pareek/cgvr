@@ -106,6 +106,17 @@ namespace Parity
         public sbyte[] PinTiers;
         /// <summary>Ablation: PARITY with no divergence cap (Python's parity_nocap).</summary>
         public bool Uncapped;
+        /// <summary>Invariant 4 as sim/invariant.py has it: the core walks at the full-detail
+        /// crowd's measured pace and passes each chokepoint at its measured rate, the scene reads
+        /// route progress and exits from the core, and every live agent is held within CoreBand
+        /// metres of its core along the leg. On for PARITY in a scene with a core calibration
+        /// (SceneSpec.CorePace); MassLOD stays fine-authoritative, as sim/tiered.py's baseline.</summary>
+        public bool CoreBound { get; private set; }
+        public static bool CoreBindDefault = true;
+        public const float CoreBand = 2f, CoreLookahead = 2f;   // sim/invariant.py BAND, sim/tiered.py LOOKAHEAD
+        /// <summary>Band corrections applied, and core moves held at a chokepoint, cumulative.</summary>
+        public long BandPulls, CoreHolds;
+        float[] coreTokens;
         int[] visit, keyStart;
         int[] prevS;
         /// <summary>View salience from visible pixels in a coverage buffer instead of distance alone.</summary>
@@ -273,9 +284,14 @@ namespace Parity
         Grid grid;
         int frame;
 
+        /// <summary>Seed of the spawn draws (positions, goals, speeds). 12345 is what every run
+        /// used before it was a parameter, so recorded runs reproduce; seed only drives later draws.</summary>
+        public readonly uint SpawnSeed;
+
         public CrowdWorld(Policy mode, int n, SceneSpec spec, uint seed, ParityTable table,
-                          float budgetMs = 16.7f, float cap = -1f)
+                          float budgetMs = 16.7f, float cap = -1f, uint spawnSeed = 12345u)
         {
+            SpawnSeed = spawnSeed;
             Mode = mode; Spec = spec; size = spec.Size; Table = table;
             Scene = CrowdScene.Make(spec);
             ERate = System.Array.ConvertAll(spec.ERate, v => (float)v);
@@ -284,6 +300,8 @@ namespace Parity
             rowCost = new float[table.M];
             rng = new Rng(seed);
             Allocate(n);
+            CoreBound = CoreBindDefault && mode == Policy.Parity && spec.CorePace > 0f;
+            if (spec.CoreKappa != null) coreTokens = new float[spec.CoreKappa.Length];
         }
 
         public void Allocate(int n)
@@ -302,8 +320,10 @@ namespace Parity
             SpeedScale = new float[n]; LatBias = new float[n]; JointBlend = new float[n];
             Row = new int[n]; Beh = new sbyte[n]; Nav = new sbyte[n]; Anim = new sbyte[n]; Geo = new sbyte[n];
 
-            var r = new Rng(12345u);
+            var r = new Rng(SpawnSeed);
             for (int i = 0; i < n; i++) Slot[i] = -1;
+            bool bound = CoreBound;
+            CoreBound = false;   // spawning sets Pos, then SetGoal anchors the core there
             Scene.Begin(this);
             for (int i = 0; i < n; i++)
             {
@@ -319,6 +339,7 @@ namespace Parity
                 // truncated decode loses the tail first. That is the whole point of the axis.
                 for (int d = 0; d < LatentDim; d++) Latent[i * LatentDim + d] = r.Range(-1f, 1f) / (1f + d);
             }
+            CoreBound = bound;
             grid = new Grid(size, 2.5f);          // >= the largest query radius (2.2 m)
 
             Alloc?.Dispose(); Ledger?.Dispose();
@@ -349,11 +370,15 @@ namespace Parity
         }
 
         /// <summary>Retarget an agent and re-seat its core on where the agent actually is.</summary>
+        /// <summary>Move an agent, core and all (a respawn, a seat, a parking place).</summary>
+        public void Place(int i, Vector2 p) { Pos[i] = p; CoreP[i] = p; }
+
         public void SetGoal(int i, Vector2 g)
         {
             Goal[i] = g;
-            CoreFrom[i] = Pos[i];
-            CoreP[i] = Pos[i];
+            var from = CoreBound ? CoreP[i] : Pos[i];
+            CoreFrom[i] = from;
+            CoreP[i] = from;
             CoreS[i] = 0f;
             CoreLen[i] = Mathf.Max((Goal[i] - CoreFrom[i]).magnitude, 0.001f);
         }
@@ -991,13 +1016,68 @@ namespace Parity
         /// <summary>Invariant 4: stepped for every agent at every tier, never allocated.</summary>
         void StepCore()
         {
+            if (!CoreBound)
+            {
+                for (int i = 0; i < N; i++)
+                {
+                    CoreS[i] += Speed[i] * Dt;
+                    float u = Mathf.Clamp01(CoreS[i] / CoreLen[i]);
+                    CoreP[i] = Vector2.Lerp(CoreFrom[i], Goal[i], u);
+                }
+                return;
+            }
+            // sim/invariant.py Core.step: nominal speed x the measured pace, and a token counter
+            // per chokepoint refilled at its measured rate; a core that would cross without a
+            // token waits where it is. Nothing here reads a fine position or a tier.
+            var kappa = Spec.CoreKappa;
+            if (coreTokens != null)
+                for (int g = 0; g < coreTokens.Length; g++) coreTokens[g] = Mathf.Min(coreTokens[g] + kappa[g], 1f + kappa[g]);
+            float pace = Spec.CorePace * Dt;
             for (int i = 0; i < N; i++)
             {
-                CoreS[i] += Speed[i] * Dt;
-                float u = Mathf.Clamp01(CoreS[i] / CoreLen[i]);
-                CoreP[i] = Vector2.Lerp(CoreFrom[i], Goal[i], u);
+                float s = CoreS[i] + Speed[i] * pace;
+                var p = Vector2.Lerp(CoreFrom[i], Goal[i], Mathf.Clamp01(s / CoreLen[i]));
+                if (coreTokens != null)
+                {
+                    int g = Scene.ChokeCrossed(this, i, CoreP[i], p);
+                    if (g >= 0)
+                    {
+                        if (coreTokens[g] >= 1f) coreTokens[g] -= 1f;
+                        else { CoreHolds++; continue; }
+                    }
+                }
+                CoreS[i] = s;
+                CoreP[i] = p;
             }
         }
+
+        Vector2 CoreAhead(int i) => Vector2.Lerp(CoreFrom[i], Goal[i], Mathf.Clamp01((CoreS[i] + CoreLookahead) / CoreLen[i]));
+
+        /// <summary>sim/invariant.py Core.bind: a live agent more than CoreBand metres ahead of
+        /// or behind its core along the leg goes back to the band edge, keeping its offset across
+        /// the leg; on a leg shorter than the band (a seat, a queue slot) the band is a disc.
+        /// Walls still win: the scene's Constrain runs after this.</summary>
+        void BindToCore()
+        {
+            for (int i = 0; i < N; i++)
+            {
+                if (Beh[i] == 3) continue;
+                Vector2 d = Pos[i] - CoreP[i];
+                if (CoreLen[i] < CoreBand)
+                {
+                    if (d.sqrMagnitude > CoreBand * CoreBand) { Pos[i] = CoreP[i] + d.normalized * CoreBand; BandPulls++; }
+                    continue;
+                }
+                Vector2 u = (Goal[i] - CoreFrom[i]) / CoreLen[i];
+                float along = Vector2.Dot(d, u);
+                if (along > CoreBand) { Pos[i] -= u * (along - CoreBand); BandPulls++; }
+                else if (along < -CoreBand) { Pos[i] -= u * (along + CoreBand); BandPulls++; }
+            }
+        }
+
+        /// <summary>Neighbours within 2.2 m of an agent's start-of-frame position (the context
+        /// query), for calibration after a step.</summary>
+        public int NeighboursAtStart(int i) => grid.Count(PrevPos, i, 2.2f, 8);
 
         // MassLOD's mechanism, and ONLY MassLOD's: tick the agent every k frames. Skipping
         // frames is what makes the baseline diverge, and it has no ledger to pay it back.
@@ -1089,7 +1169,7 @@ namespace Parity
             JointBlend[i] = acc / j;
         }
 
-        static sbyte CtxOf(int neighbours)
+        public static sbyte CtxOf(int neighbours)
         {
             if (neighbours >= 8) return 3;   // queue
             if (neighbours >= 4) return 2;   // choke: the expensive context to be wrong in
@@ -1113,7 +1193,8 @@ namespace Parity
             for (int i = 0; i < N; i++) keyStart[cellOf[i] * 4 + Beh[i] + 1]++;
             for (int k = 0; k + 1 < keyStart.Length; k++) keyStart[k + 1] += keyStart[k];
             for (int i = 0; i < N; i++) visit[keyStart[cellOf[i] * 4 + Beh[i]]++] = i;
-            bool congested = Spec.Kind != SceneKind.Plaza;
+            // core-bound agents steer at a point on the leg, so they ease in rather than overshoot
+            bool congested = Spec.Kind != SceneKind.Plaza || CoreBound;
             // Jacobi reads make every agent's update independent, so the loop is split across
             // cores in contiguous stretches of the visit order (each a run of nearby cells) --
             // for both policies alike
@@ -1127,6 +1208,7 @@ namespace Parity
                 System.Threading.Tasks.Parallel.For(0, chunks, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Parallelism },
                     c => FineRange((int)((long)c * N / chunks), (int)((long)(c + 1) * N / chunks), congested, orcaScratch[c]));
             else FineRange(0, N, congested, orcaScratch[0]);
+            if (CoreBound) BindToCore();
             Scene.Constrain(this);
             Scene.AfterStep(this, frame, ref rng);
             Presentation();
@@ -1161,7 +1243,7 @@ namespace Parity
                     // the fine step is to drop to the surrogate -- which costs divergence. The
                     // baseline instead buys its saving by skipping frames outright.
                     Decode(i, DecodeDims[beh]);
-                    Vector2 to = Goal[i] - Pos[i];
+                    Vector2 to = (CoreBound ? CoreAhead(i) : Goal[i]) - Pos[i];
                     float d = to.magnitude;
                     Vector2 dir = d > 1e-4f ? to / d : Vector2.zero;
                     Vector2 sep = Vector2.zero;

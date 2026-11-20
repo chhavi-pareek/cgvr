@@ -243,18 +243,20 @@ namespace Parity
                     w.SetGoal(i, rowEnd[i]);
                     continue;
                 }
-                if (Site.InSink(w.Pos[i]))
+                if (Site.InSink(At(w, i)))
                 {
                     done[i] = true;
                     outNow++;
                     Exits++;
                     ExitsByGate[gate[i]]++;
                     var p = Park(gate[i]);
-                    w.Pos[i] = p;
+                    w.Place(i, p);
                     w.SetGoal(i, p);
                     continue;
                 }
-                if (check && frame >= releaseFrame + every)
+                // a bound core follows its wall-free route and never stalls; the pocket escape
+                // below is for agents whose own position is the outcome
+                if (check && !w.CoreBound && frame >= releaseFrame + every)
                 {
                     if ((w.Pos[i] - mark[i]).magnitude < StallMetres)
                     {
@@ -275,7 +277,7 @@ namespace Parity
                     continue;
                 }
                 bool last = k[i] == Count(i) - 1;
-                if (!last && (w.Goal[i] - w.Pos[i]).magnitude < Pass)
+                if (!last && (w.CoreBound ? CoreDone(w, i) : (w.Goal[i] - w.Pos[i]).magnitude < Pass))
                 {
                     var from = Waypoint(i, k[i]);
                     k[i]++;
@@ -306,7 +308,7 @@ namespace Parity
             {
                 done[i] = follow[i] = false;
                 k[i] = 0;
-                w.Pos[i] = seat[i];
+                w.Place(i, seat[i]);
                 w.Vel[i] = Vector2.zero;
                 w.SetGoal(i, seat[i]);
             }
@@ -315,6 +317,9 @@ namespace Parity
             clearFrame = -1;
             releaseFrame = frame + Mathf.RoundToInt(ReleaseSeconds / CrowdWorld.Dt);
         }
+
+        public override int ChokeCrossed(CrowdWorld w, int i, Vector2 from, Vector2 to) =>
+            !Site.InSink(from) && Site.InSink(to) ? gate[i] : -1;
 
         public int GateOf(int i) => gate[i];
         public bool IsOut(int i) => done[i];

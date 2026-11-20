@@ -39,6 +39,7 @@ namespace Parity
         public SceneSpec Spec => SceneSpec.Get(Kind);
 
         public int Agents = 1200;
+        const int CalibAgents = 2000;
         public BudgetMode Budget = BudgetMode.Matched;
         public float BudgetFrac = 0.25f;   // sim/tiered.py's budget_frac
         public float TargetMs = 16.7f;
@@ -178,8 +179,10 @@ namespace Parity
         void Calibrate()
         {
             Table = ParityTable.Build(Spec.EMax);
-            CrowdWorld.CalibrateAxes(Spec, Table, 400, out CalibFloor);
-            BaseTheta = CrowdWorld.MeasureAxes(Spec, Table, 400, Policy.Baseline, out BaseFloor);
+            // 2000 agents, not 400: on a few hundred the per-tier timings come out out of order
+            // and the matched budget moved 2.7-8.7 ms between launches (STATE, 2026-11-19)
+            CrowdWorld.CalibrateAxes(Spec, Table, CalibAgents, out CalibFloor);
+            BaseTheta = CrowdWorld.MeasureAxes(Spec, Table, CalibAgents, Policy.Baseline, out BaseFloor);
             GeoMs = null; GeoQ = null;
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null && rendL != null) CalibrateGeometry();
             NavQ = CrowdWorld.MeasureNavQuality(Spec, Table, 400);
