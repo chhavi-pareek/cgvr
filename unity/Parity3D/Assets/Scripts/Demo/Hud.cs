@@ -700,7 +700,7 @@ namespace Parity
             y += line + 2;
             float rf = RefAt(d, t);
             int ib = Director.Inside(d.Base), ip = Director.Inside(d.Par);
-            EKey(x, y, ColRef, true, hasRef ? $"full-detail crowd  {rf,6:N0}   recorded, same people" : "full-detail crowd: not recorded for this many agents"); y += line;
+            EKey(x, y, ColRef, true, hasRef ? $"full-detail crowd  {rf,6:N0}   (recorded)" : "full-detail crowd: not recorded here"); y += line;
             EKey(x, y, ColBase, false, $"MassLOD            {ib,6:N0}   {Off(ib, rf)}"); y += line;
             EKey(x, y, ColPar, false, $"PARITY             {ip,6:N0}   {Off(ip, rf)}");
         }
