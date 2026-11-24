@@ -1165,8 +1165,30 @@ namespace Parity
         {
             if (j == 0) return;             // tier 3: the pose is frozen
             float acc = 0f;
-            for (int k = 0; k < j; k++) acc += Mathf.Sin(Phase[i] * (1f + k * 0.37f) + k);
-            JointBlend[i] = acc / j;
+            for (int rep = 0; rep < RigWeight; rep++)
+                for (int k = 0; k < j; k++) acc += Mathf.Sin(Phase[i] * (1f + k * 0.37f) + k);
+            JointBlend[i] = acc / (j * RigWeight);
+        }
+
+        /// <summary>Demo knob (the tour's cost chapter): every animated pose is solved this many
+        /// times over, a heavier skeleton. 1 is the measured crowd. Both policies pay it alike,
+        /// and PARITY's prices only change once the costs are measured again (invariant 1).</summary>
+        public static int RigWeight = 1;
+
+        /// <summary>Demo read-out: the predicted ms of agent i's chosen row (PARITY; 0 for MassLOD).</summary>
+        public float RowCostOf(int i)
+        {
+            int r = Row != null && i < Row.Length ? Row[i] : -1;
+            return r >= 0 && r < rowCost.Length ? rowCost[r] : 0f;
+        }
+
+        /// <summary>Demo read-out: how far agent i is from its core along its leg (invariant 4's
+        /// band, at most CoreBand when bound), or straight-line on a leg shorter than the band.</summary>
+        public float CoreOffset(int i)
+        {
+            Vector2 d = Pos[i] - CoreP[i];
+            if (CoreLen[i] < CoreBand) return d.magnitude;
+            return Mathf.Abs(Vector2.Dot(d, (Goal[i] - CoreFrom[i]) / CoreLen[i]));
         }
 
         public static sbyte CtxOf(int neighbours)

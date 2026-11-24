@@ -123,6 +123,19 @@ namespace Parity
         public int[] InsideBase = new int[EgressSamples], InsidePar = new int[EgressSamples];
         public int EgressCount;
         CrowdWorld egressWorld;
+        /// <summary>Palace: each gate's exits so far, sampled with the egress curve, per crowd.</summary>
+        public const int MaxGates = 8;
+        public int[,] GateBase = new int[EgressSamples, MaxGates], GatePar = new int[EgressSamples, MaxGates];
+        int gateCursor = -1;
+
+        /// <summary>The guided walkthrough (N / B / Esc).</summary>
+        public readonly Tour Tour = new Tour();
+        /// <summary>Frames until the axes are measured again (K, heavier skeletons): one frame
+        /// for the card to say so before the measurement holds the main thread.</summary>
+        public int RemeasureIn = -1;
+        /// <summary>PARITY's measured axis costs with the normal skeleton, for the cost chapter's
+        /// before-and-after.</summary>
+        public double[,] ThetaFirst;
 
         public ParityTable AllocTable;
         public double CalibFloor, BaseFloor;
@@ -164,6 +177,14 @@ namespace Parity
             if (Arg("-budgetFrac") is string bf) { Budget = BudgetMode.Fraction; BudgetFrac = float.Parse(bf, System.Globalization.CultureInfo.InvariantCulture); }
             if (Arg("-budgetMs") is string bt) { Budget = BudgetMode.Absolute; TargetMs = float.Parse(bt, System.Globalization.CultureInfo.InvariantCulture); }
             if (Arg("-simSpeed") is string ss) SimSpeed = Mathf.Clamp(int.Parse(ss), 1, 16);
+            // -tour [k]: open the walkthrough at chapter k (1-based), on that chapter's set
+            int ti = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-tour");
+            if (ti >= 0)
+            {
+                Tour.Go(Arg("-tour") is string tk && int.TryParse(tk, out int k1) ? k1 - 1 : 0);
+                Kind = Tour.Now.Scene;
+                Agents = Tour.Now.Agents > 0 ? Tour.Now.Agents : Spec.DefaultAgents;
+            }
             Cap = Spec.Cap;
             EnsureBuilt();
         }
@@ -203,6 +224,55 @@ namespace Parity
             // quality would drop rows it uses, and its hulls prune each half themselves
             var pruned = CrowdWorld.PricedAndPruned(Table, CalibFloor, CrowdWorld.CalibratedTheta, out PrunedRows);
             AllocTable = ViewAware ? Table : pruned;
+            if (CrowdWorld.RigWeight == 1) ThetaFirst = (double[,])CrowdWorld.CalibratedTheta.Clone();
+        }
+
+        /// <summary>The cost chapter: the simulation axes timed again with whatever skeleton is now
+        /// set, both policies, and handed to the running crowds. Geometry keeps its rendered
+        /// timing, which the skeleton does not touch. Nothing is authored (invariant 1).</summary>
+        void Remeasure()
+        {
+            Base.Join(); Par.Join();
+            CrowdWorld.CalibrateAxes(Spec, Table, CalibAgents, out CalibFloor);
+            BaseTheta = CrowdWorld.MeasureAxes(Spec, Table, CalibAgents, Policy.Baseline, out BaseFloor);
+            if (GeoMs != null)
+                for (int t = 0; t < ParityTable.NTiers - 1; t++)
+                {
+                    double g = System.Math.Max(GeoMs[t] - GeoMs[ParityTable.NTiers - 1], 0.0);
+                    CrowdWorld.CalibratedTheta[ParityTable.NAxes - 1, t] = g;
+                    BaseTheta[ParityTable.NAxes - 1, t] = g;
+                }
+            if (CrowdWorld.RigWeight == 1) ThetaFirst = (double[,])CrowdWorld.CalibratedTheta.Clone();
+            Base.ApplyCalibration(BaseFloor, BaseTheta);
+            Par.ApplyCalibration(CalibFloor, CrowdWorld.CalibratedTheta);
+        }
+
+        /// <summary>K: a skeleton 10x heavier, or back to normal, then measured again.</summary>
+        public void ToggleRig()
+        {
+            CrowdWorld.RigWeight = CrowdWorld.RigWeight == 1 ? 10 : 1;
+            RemeasureIn = 2;
+        }
+
+        /// <summary>Set the demo up for the tour's current chapter. Runs between frames.</summary>
+        void ApplyChapter()
+        {
+            Tour.Pending = false;
+            var c = Tour.Now;
+            bool rig = c.Knob != Knob.Rig && CrowdWorld.RigWeight != 1;
+            if (rig) CrowdWorld.RigWeight = 1;
+            if (Kind != c.Scene) { SwitchScene(c.Scene); rig = false; }   // a new set measures afresh
+            int n = c.Agents > 0 ? c.Agents : Spec.DefaultAgents;
+            if (CoOp != c.CoOp) { CoOp = c.CoOp; Rebuild(n); }
+            else if (n != Agents) Rebuild(n);
+            if (c.BudgetMs > 0f) { Budget = BudgetMode.Absolute; TargetMs = c.BudgetMs; }
+            else Budget = c.BudgetMs < 0f ? BudgetMode.Fraction : BudgetMode.Matched;
+            Look = c.Look;
+            SimSpeed = c.Speed;
+            if (Par.Uncapped) SetLedger(true);
+            PopLedger = true; SwitchCost = false; Occlusion = true;
+            if (rig) RemeasureIn = 2;
+            c.Enter?.Invoke(this);
         }
 
         void CalibrateGeometry()
@@ -381,6 +451,11 @@ namespace Parity
             if (kb.gKey.wasPressedThisFrame) SimSpeed = SimSpeed == 1 ? 4 : SimSpeed == 4 ? 8 : 1;
             if (kb.digit1Key.wasPressedThisFrame) GoTo();
             if (kb.digit2Key.wasPressedThisFrame) GoAway();
+            if (kb.digit3Key.wasPressedThisFrame) GoToGate();
+            if (kb.kKey.wasPressedThisFrame) ToggleRig();
+            if (kb.nKey.wasPressedThisFrame) Tour.Next();
+            if (kb.bKey.wasPressedThisFrame) Tour.Back();
+            if (kb.escapeKey.wasPressedThisFrame) Tour.On = false;
         }
 
         /// <summary>PARITY's error ledger off (its allocator runs uncapped and drifts like MassLOD)
@@ -395,7 +470,58 @@ namespace Parity
             if (f % 600 != 0 || f / 600 >= EgressSamples) return;
             InsideBase[f / 600] = Inside(Base);
             InsidePar[f / 600] = Inside(Par);
+            var gb = ((PalaceScene)Base.Scene).ExitsByGate;
+            var gp = ((PalaceScene)Par.Scene).ExitsByGate;
+            for (int g = 0; g < gb.Length && g < MaxGates; g++) { GateBase[f / 600, g] = gb[g]; GatePar[f / 600, g] = gp[g]; }
             EgressCount = f / 600 + 1;
+        }
+
+        /// <summary>People per minute through gate g over the last simulated minute (or since
+        /// the start, before a minute has passed), from the 10 s samples; -1 before any.</summary>
+        public float GateRate(bool parity, int g)
+        {
+            int s = EgressCount - 1;
+            if (s < 1 || g >= MaxGates) return -1f;
+            int s0 = Mathf.Max(0, s - 6);
+            var e = parity ? GatePar : GateBase;
+            return (e[s, g] - e[s0, g]) * 6f / (s - s0);
+        }
+
+        /// <summary>3 in the palace: fly to the next open gate, looking at it from inside.</summary>
+        public void GoToGate()
+        {
+            if (!(Par?.Scene is PalaceScene ps)) return;
+            var gates = ps.Site.Gates;
+            for (int step = 0; step < gates.Length; step++)
+            {
+                gateCursor = (gateCursor + 1) % gates.Length;
+                var gt = gates[gateCursor];
+                if (!gt.Open || gt.Out.sqrMagnitude < 1e-4f) continue;
+                Vector2 inward = -gt.Out.normalized;
+                // from above and inside, steep enough to see the queue over the forecourt's walls
+                Aim(new Vector3(gt.At.x + 40f * inward.x, 40f, gt.At.y + 40f * inward.y), new Vector3(gt.At.x, 1f, gt.At.y));
+                return;
+            }
+        }
+
+        /// <summary>A click on the crowd (screen pixels, origin bottom-left): tag the person
+        /// nearest it in whichever half was clicked, within a finger's width.</summary>
+        public void TagAt(Vector2 screen)
+        {
+            if (Par == null || CamL == null || CamR == null) return;
+            bool left = CamL.pixelRect.Contains(screen);
+            var cam = left ? CamL : CamR;
+            var w = left && !CoOp ? Base : Par;
+            int best = -1;
+            float bd = Mathf.Pow(0.045f * Screen.height, 2f);
+            for (int i = 0; i < w.N; i++)
+            {
+                var sp = cam.WorldToScreenPoint(new Vector3(w.Pos[i].x, 1f, w.Pos[i].y));
+                if (sp.z <= 0f) continue;
+                float dd = ((Vector2)sp - screen).sqrMagnitude;
+                if (dd < bd) { bd = dd; best = i; }
+            }
+            if (best >= 0) TagIndex(best);
         }
 
         public static int Inside(CrowdWorld w)
@@ -426,7 +552,11 @@ namespace Parity
                 float d = ((Vector2)sp - c).sqrMagnitude;
                 if (d < bd) { bd = d; best = i; }
             }
-            if (best < 0) return;
+            if (best >= 0) TagIndex(best);
+        }
+
+        public void TagIndex(int best)
+        {
             Follow = best;
             Par.Tracked = best;
             Par.TrackedRestores = 0;
@@ -560,6 +690,36 @@ namespace Parity
             }
             if (Arg("-ledgerOff") is string lo && shotFrames == int.Parse(lo)) SetLedger(false);
             if (Arg("-ledgerOn") is string ln && shotFrames == int.Parse(ln)) SetLedger(true);
+            // -do "f:key,...": press a key at frame f, to script the tour's stills: N B K 3 T 1 2
+            // L, pops, occ, or click:x:y (fractions of the screen from the bottom left)
+            if (Arg("-do") is string script)
+                foreach (var step in script.Split(','))
+                {
+                    var p = step.Split(':');
+                    if (p.Length < 2 || !int.TryParse(p[0], out int at0) || at0 != shotFrames) continue;
+                    var inv = System.Globalization.CultureInfo.InvariantCulture;
+                    switch (p[1])
+                    {
+                        case "N": Tour.Next(); break;
+                        case "B": Tour.Back(); break;
+                        case "K": ToggleRig(); break;
+                        case "3": GoToGate(); break;
+                        case "T": Tag(); break;
+                        case "1": GoTo(); break;
+                        case "2": GoAway(); break;
+                        case "L": SetLedger(Par.Uncapped); break;
+                        case "pops":
+                            if (!PopLedger) { PopLedger = true; SwitchCost = false; }
+                            else if (!SwitchCost) SwitchCost = true;
+                            else { PopLedger = false; SwitchCost = false; }
+                            break;
+                        case "occ": Occlusion = !Occlusion; break;
+                        case "click":
+                            if (p.Length >= 4)
+                                TagAt(new Vector2(float.Parse(p[2], inv) * Screen.width, float.Parse(p[3], inv) * Screen.height));
+                            break;
+                    }
+                }
             if (Arg("-shotAlso") is string also &&
                 System.Array.IndexOf(also.Split(','), shotFrames.ToString()) >= 0)
                 ScreenCapture.CaptureScreenshot(System.IO.Path.ChangeExtension(path, null) + $"_{shotFrames}.png");
@@ -593,6 +753,8 @@ namespace Parity
             }
             EnsureBuilt();
             if (PendingAgents > 0 && PendingAgents != Agents) { Rebuild(PendingAgents); PendingAgents = -1; }
+            if (Tour.Pending) ApplyChapter();
+            if (RemeasureIn > 0 && --RemeasureIn == 0) Remeasure();
             PostFx.On = Post;
             Shot();
             Keys();

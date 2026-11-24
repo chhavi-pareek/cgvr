@@ -8,12 +8,12 @@ using UnityEngine;
 
 namespace Parity
 {
-    public sealed class Hud : MonoBehaviour
+    public sealed partial class Hud : MonoBehaviour
     {
         const int TraceW = 340, TraceH = 84;
         Texture2D trace, px;
         Color32[] buf;
-        GUIStyle head, small, mono, big;
+        GUIStyle head, small, mono, big, body, tryS;
         Texture2D egTex;
         Color32[] egBuf;
         const int EgH = 150;
@@ -85,6 +85,8 @@ namespace Parity
                                   normal = { textColor = new Color(0.90f, 0.92f, 0.96f) } };
             big = new GUIStyle { fontSize = 2 * fs + 4, fontStyle = FontStyle.Bold, wordWrap = false,
                                  normal = { textColor = Color.white } };
+            body = new GUIStyle { fontSize = fs, wordWrap = true, normal = { textColor = new Color(0.86f, 0.88f, 0.92f) } };
+            tryS = new GUIStyle { fontSize = fs, fontStyle = FontStyle.Bold, wordWrap = true, normal = { textColor = TryCol } };
         }
 
         int PanelH => pad + line + 6 * line + 4 * (line - 3) + pad;
@@ -100,57 +102,76 @@ namespace Parity
             GUI.matrix = Matrix4x4.Scale(new Vector3(ui, ui, 1f));
             float w = Screen.width / ui, h = Screen.height / ui, half = w * 0.5f;
 
+            hits.Clear();
             Box(new Rect(half - 1, 0, 2, h), new Color(0, 0, 0, 0.55f));
             if (!d.ShowHud)
             {
                 GUI.Label(new Rect(12, h - line - 8, 400, line), "H: show the panels", small);
+                Click(d);
                 return;
             }
-            Panels(d, half);
+            var tour = d.Tour;
+            float top = 10f;
+            if (tour.On) { top = Card(d, w) + 8f; SideTags(d, w); }
+            if (tour.Shows(Widget.Panels)) { Panels(d, half, top); top += PanelH + 8f; }
+            // in the tour without the big panels the maps sit beside the card, under the side tags
+            float mapY = tour.On && !tour.Shows(Widget.Panels) ? 10f + line + 20f : top;
             float mw = Mathf.Min(260f, half - 310f);
-            if (mw > 150f)
+            if (mw > 150f && tour.Shows(Widget.Maps))
             {
-                MiniMap(new Rect(12, PanelH + 18, mw, 200), mapL, d, d.CoOp ? d.Par : d.Base, d.CamL,
+                MiniMap(new Rect(12, mapY, mw, 200), mapL, d, d.CoOp ? d.Par : d.Base, d.CamL,
                         d.CoOp ? "PARITY, viewer 1: whole crowd" : "MassLOD: the whole crowd", d.CoOp ? ColPar : ColBase);
-                MiniMap(new Rect(w - mw - 12, PanelH + 18, mw, 200), mapR, d, d.Par, d.CamR,
+                MiniMap(new Rect(w - mw - 12, mapY, mw, 200), mapR, d, d.Par, d.CamR,
                         d.CoOp ? "PARITY, viewer 2: whole crowd" : "PARITY: the whole crowd", ColPar);
             }
             float ch = 9 * line + 5 * 26 + 2 * pad + 52;
             float cw = Mathf.Min(420, half - 24);
-            Controls(new Rect(12, h - ch - 10, cw, ch), d);
+            bool controls = tour.Shows(Widget.Controls);
+            if (controls) Controls(new Rect(12, h - ch - 10, cw, ch), d);
             bool egress = d.Spec.Kind == SceneKind.Palace && !d.CoOp;
-            if (egress)
+            // the bottom-right corner holds one instrument at a time
+            if (tour.Has(Widget.XRay)) XRay(d, w, h);
+            else if (tour.Has(Widget.Costs)) Costs(d, w, h);
+            else if (egress && tour.Has(Widget.Gates)) Gates(d, w, h);
+            else if (egress && tour.Shows(Widget.Egress))
             {
-                float eh = 2 * pad + line + EgH + 1 + line + 2 + 3 * line;
+                float eh = 2 * pad + line + EgH + 1 + line + 2 + 4 * line;
                 Egress(new Rect(w - TraceW - 34, h - eh - 10, TraceW + 22, eh), d);
-                if (d.EgressCount > 0)
-                {
-                    float bx = mw > 150f ? 24 + mw : 12, bw = Mathf.Min(430f, half - bx - 12), bh = 3 * line + 14;
-                    Banner(new Rect(bx, PanelH + 18, bw, bh), d, Director.Inside(d.Base), ColBase, "MassLOD");
-                    Banner(new Rect(w - (mw > 150f ? 24 + mw : 12) - bw, PanelH + 18, bw, bh), d, Director.Inside(d.Par), ColPar, "PARITY");
-                }
             }
-            else Trace(new Rect(w - TraceW - 34, h - 196 - line, TraceW + 22, 186 + line), d);
-            if (d.Follow >= 0 && !d.CoOp && d.Follow < d.Par.N)
+            else if (!egress && tour.Shows(Widget.Trace)) Trace(new Rect(w - TraceW - 34, h - 196 - line, TraceW + 22, 186 + line), d);
+            if (egress && tour.Has(Widget.Gates)) GateLabels(d);
+            if (egress && tour.Shows(Widget.Counts) && d.EgressCount > 0)
+            {
+                bool maps = mw > 150f && tour.Shows(Widget.Maps);
+                float by = maps ? top : Mathf.Max(top, mapY);
+                float bx = maps ? 24 + mw : 12, bw = Mathf.Min(430f, half - bx - 12), bh = 3 * line + 14;
+                Banner(new Rect(bx, by, bw, bh), d, Director.Inside(d.Base), ColBase, "MassLOD");
+                Banner(new Rect(w - bx - bw, by, bw, bh), d, Director.Inside(d.Par), ColPar, "PARITY");
+            }
+            if (d.Follow >= 0 && !d.CoOp && d.Follow < d.Par.N && tour.Shows(Widget.Inspect))
             {
                 Marker(d.CamL, d.Base, d.Follow, d.Cap);
                 Marker(d.CamR, d.Par, d.Follow, d.Cap);
-                Follow(new Rect(half - 290, PanelH + 18, 580, 9 * line + 2 * pad), d);
+                Leash(d);
+                Follow(new Rect(half - 290, top, 580, FollowH), d);
             }
-            float x0 = Mathf.Max(half - 270, 12 + cw + 10), x1 = Mathf.Min(half + 270, w - TraceW - 44);
+            float x0 = Mathf.Max(half - 270, controls ? 12 + cw + 10 : 12), x1 = Mathf.Min(half + 270, w - TraceW - 44);
             if (x1 - x0 > 220)
             {
                 var t = new Rect(x0, h - 48, x1 - x0, 42);
                 Box(t, Panel);
-                GUI.Label(new Rect(t.x + pad, t.y + 3, t.width - 2 * pad, line + 2),
-                          $"{d.Spec.Title}   |   {d.Agents} agents per side   |   same seed, camera and set", small);
+                GUI.Label(new Rect(t.x + pad, t.y + 3, t.width - 2 * pad, line + 2), tour.On
+                              ? $"{d.Spec.Title}   |   {d.Agents} agents per side   |   N next   B back   Esc all panels"
+                              : $"{d.Spec.Title}   |   {d.Agents} agents per side   |   same seed, camera and set   |   N: guided tour", small);
                 GUI.Label(new Rect(t.x + pad, t.y + 3 + line, t.width - 2 * pad, line + 2), d.FreeCam
                               ? "flying: WASD move, Q/E down/up, right-drag or arrows look, Shift fast, wheel speed, F orbit"
-                              : "F fly   T tag   1 go to them   2 go away   P pause   C colour   L ledger   G faster   H hide", small);
-                if (!d.CoOp) Scoreboard(new Rect(x0, h - 54 - (7 * line + 2 * pad), x1 - x0, 7 * line + 2 * pad), d);
+                              : "F fly   click: inspect   1 go to them   2 go away   P pause   C colour   L ledger   G faster   H hide", small);
+                if (!d.CoOp && tour.Shows(Widget.Score))
+                    Scoreboard(new Rect(x0, h - 54 - (7 * line + 2 * pad), x1 - x0, 7 * line + 2 * pad), d);
             }
             var bm = BenchmarkRunner.Instance;
             if (bm != null && bm.ShowResults && bm.Rows.Count > 0) Results(bm, w, h);
+            Click(d);
         }
 
         /// <summary>The two policies side by side on the numbers the comparison is about.</summary>
@@ -179,7 +200,8 @@ namespace Parity
             Cells("visible pops per agent-minute", $"{d.Base.Pops[0].PerAgentMinute,6:F1}", $"{d.Par.Pops[0].PerAgentMinute,6:F1}",
                   white, white);
             GUI.Label(new Rect(x, y, r.width - 2 * pad, line),
-                      d.Budget == BudgetMode.Matched ? "PARITY spends what MassLOD spends, every frame" : "budget not matched: see bud", small);
+                      d.Budget == BudgetMode.Matched ? "PARITY spends what MassLOD spends, every frame"
+                                                     : $"PARITY's budget {d.Par.BudgetMs:F1} ms; MassLOD spends {d.BaseSpendMs:F1} ms", small);
         }
 
         static readonly string[] BaseBeh = { "every frame", "every 3rd frame", "every 10th frame", "off: rides the core" };
@@ -212,7 +234,11 @@ namespace Parity
             Cells($"drift so far, nats (cap {d.Cap:F1})", $"{db,6:F2}  {db / d.Cap,4:F1}x", $"{dp,6:F2}  {dp / d.Cap,4:F1}x",
                   db > d.Cap ? ColBase : ColCap, dp > d.Cap + 1e-4f ? Color.red : ColCap);
             Cells("their behaviour now", BaseBeh[b.Beh[k]], ParBeh[p.Beh[k]], white, white);
+            Cells("their animation now", BaseAnim[b.AnimV[0][k]], ParAnim[p.AnimV[0][k]], white, white);
+            Cells("their body now", GeoName[b.GeoV[0][k]], GeoName[p.GeoV[0][k]], white, white);
             Cells("repaired by an error ledger", "never: no ledger", $"{p.TrackedRestores} times", white, white);
+            if (p.CoreBound)
+                Cells("distance from their plan (the core)", "not kept", $"{p.CoreOffset(k),4:F1} m  (max 2)", white, ColCap);
             if (d.AwayLive || d.AwayDone)
             {
                 string when = d.AwayLive ? $"since you looked away ({d.AwaySecs:F0} s)" : $"while you were away ({d.AwaySecs:F0} s)";
@@ -270,14 +296,14 @@ namespace Parity
             if (GUI.Button(new Rect(r.xMax - pad - 80, r.yMax - pad - 22, 80, 22), "close")) bm.ShowResults = false;
         }
 
-        void Panels(Director d, float half)
+        void Panels(Director d, float half, float top)
         {
             float pw = half - 24;
             var p = d.Par; var b = d.Base;
             var popP = p.Pops[0];
             string bound = d.PopLedger ? $"bound {popP.Capacity + popP.Refill * popP.Window:F0}" : "no bound";
 
-            var r = new Rect(12, 10, pw, PanelH);
+            var r = new Rect(12, top, pw, PanelH);
             Box(r, Panel);
             int i = 0;
             if (!d.CoOp)
@@ -301,7 +327,7 @@ namespace Parity
                 Histogram(r, i, p, 0);
             }
 
-            r = new Rect(half + 12, 10, pw, PanelH);
+            r = new Rect(half + 12, top, pw, PanelH);
             Box(r, Panel);
             i = 0;
             if (!d.CoOp)
@@ -684,6 +710,7 @@ namespace Parity
             for (int m = 5; m < 15; m += 5) { int gx = EX(m * 6f); for (int yy = 0; yy < EgH; yy += 3) ESet(gx, yy, grid); }
             for (int xx = 0; xx < TraceW; xx += 3) ESet(xx, EY(n * 0.5f, n), grid);
             bool hasRef = PalaceRefInside.Length > 0 && d.Agents == PalaceRefAgents;
+            if (hasRef) EBand(MassWatch, MassAway, n);
             if (hasRef) ELine(PalaceRefInside, PalaceRefInside.Length, n, ColRef, true);
             ELine(d.InsideBase, d.EgressCount, n, ColBase, false);
             ELine(d.InsidePar, d.EgressCount, n, ColPar, false);
@@ -702,7 +729,15 @@ namespace Parity
             int ib = Director.Inside(d.Base), ip = Director.Inside(d.Par);
             EKey(x, y, ColRef, true, hasRef ? $"full-detail crowd  {rf,6:N0}   (recorded)" : "full-detail crowd: not recorded here"); y += line;
             EKey(x, y, ColBase, false, $"MassLOD            {ib,6:N0}   {Off(ib, rf)}"); y += line;
-            EKey(x, y, ColPar, false, $"PARITY             {ip,6:N0}   {Off(ip, rf)}");
+            EKey(x, y, ColPar, false, $"PARITY             {ip,6:N0}   {Off(ip, rf)}"); y += line;
+            if (hasRef)
+            {
+                float k = Mathf.Clamp(t / 10f, 0f, MassWatch.Length - 1);
+                int i0 = (int)k, i1 = Mathf.Min(i0 + 1, MassWatch.Length - 1);
+                float mwv = Mathf.Lerp(MassWatch[i0], MassWatch[i1], k - i0), mav = Mathf.Lerp(MassAway[i0], MassAway[i1], k - i0);
+                Box(new Rect(x, y + 3, 10, 9), BandCol);
+                GUI.Label(new Rect(x + 16, y, TraceW, line), $"MassLOD, camera on / away: {Mathf.Min(mwv, mav):N0} to {Mathf.Max(mwv, mav):N0}", small);
+            }
         }
 
         void EKey(float x, float y, Color c, bool dashed, string s)
@@ -786,6 +821,8 @@ namespace Parity
         {
             var prev = GUI.color; GUI.color = c;
             GUI.DrawTexture(r, px); GUI.color = prev;
+            // a solid panel: a click on it is not a click on the crowd
+            if (c.a > 0.8f && r.width > 60f && r.height > 30f) hits.Add(r);
         }
     }
 }
