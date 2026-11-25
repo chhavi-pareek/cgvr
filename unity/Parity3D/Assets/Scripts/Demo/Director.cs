@@ -54,7 +54,8 @@ namespace Parity
         public float FlySpeed = 12f;
         public bool ShowHud = true;
         Vector3 freePos;
-        float freeYaw, freePitch;
+        float freeYaw, freePitch, nextWheel;
+        int fpsFrames; float fpsSince;
         public Look Look = Look.Natural;
         public bool Shadows = true;
         /// <summary>Two saliences (alloc/factored.py): behaviour by significance, meshes and
@@ -459,6 +460,7 @@ namespace Parity
         {
             FreeCam = on;
             if (!on || CamL == null) return;
+            FlySpeed = 12f;   // every flight starts at walking-the-set speed, whatever the wheel did last time
             freePos = CamL.transform.position;
             var e = CamL.transform.eulerAngles;
             freeYaw = e.y;
@@ -662,8 +664,14 @@ namespace Parity
                     freeYaw += 0.15f * md.x;
                     freePitch -= 0.15f * md.y;
                 }
+                // a trackpad sends a burst of scroll events per swipe: one step per 0.12 s, or a
+                // single swipe drops the speed to the floor
                 float wheel = mouse.scroll.ReadValue().y;
-                if (wheel != 0f) FlySpeed = Mathf.Clamp(FlySpeed * (wheel > 0f ? 1.15f : 1f / 1.15f), 1f, 200f);
+                if (wheel != 0f && Time.unscaledTime >= nextWheel)
+                {
+                    FlySpeed = Mathf.Clamp(FlySpeed * (wheel > 0f ? 1.25f : 1f / 1.25f), 2f, 200f);
+                    nextWheel = Time.unscaledTime + 0.12f;
+                }
             }
             freePitch = Mathf.Clamp(freePitch, -85f, 85f);
             var rot = Quaternion.Euler(freePitch, freeYaw, 0f);
@@ -796,7 +804,16 @@ namespace Parity
             Keys();
             if (Surge.WantExit) { Surge.WantExit = false; ExitSurge(); }
             if (Surge.WantRestart) { Surge.WantRestart = false; if (Surge.On && Kind == SceneKind.Street) { Rebuild(Agents); Surge.Reset(); } }
-            float flyDt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            // up to a quarter second: at a few frames a second (the palace at 8x) a 0.1 s cap made
+            // the flight crawl, because each frame moved the camera less than the time it took
+            float flyDt = Mathf.Min(Time.unscaledDeltaTime, 0.25f);
+            if (Arg("-fpsLog") != null && ++fpsFrames >= 120)
+            {
+                float now = Time.realtimeSinceStartup;
+                if (fpsSince > 0f)
+                    Debug.Log($"[Fps] {Spec.Name} agents {Agents} sim {(Surge.On ? SurgeGame.SimSpeed : SimSpeed)}x tour {(Tour.On ? Tour.At + 1 : 0)}: {fpsFrames / (now - fpsSince):F1} fps");
+                fpsSince = now; fpsFrames = 0;
+            }
             if (FreeCam) Fly(flyDt);
             if (Surge.Bot && Surge.On && !Surge.Running && !Surge.Over && Kind == SceneKind.Street && Time.frameCount > 90) Surge.Running = true;
             if (Surge.On && (!Surge.Running || Kind != SceneKind.Street))

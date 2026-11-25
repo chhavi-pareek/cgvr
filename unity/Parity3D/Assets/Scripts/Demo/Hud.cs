@@ -165,7 +165,7 @@ namespace Parity
                               ? $"{d.Spec.Title}   |   {d.Agents} agents per side   |   N next   B back   Esc all panels"
                               : $"{d.Spec.Title}   |   {d.Agents} agents per side   |   same seed, camera and set   |   N: guided tour", small);
                 GUI.Label(new Rect(t.x + pad, t.y + 3 + line, t.width - 2 * pad, line + 2), d.FreeCam
-                              ? "flying: WASD move, Q/E down/up, right-drag or arrows look, Shift fast, wheel speed, F orbit"
+                              ? $"flying at {d.FlySpeed:F0} m/s: WASD move, Q/E down/up, right-drag or arrows look, Shift x4, wheel speed, F orbit"
                               : "F fly   click: inspect   1 go to them   2 go away   P pause   C colour   L ledger   G faster   H hide", small);
                 if (!d.CoOp && tour.Shows(Widget.Score))
                     Scoreboard(new Rect(x0, h - 54 - (7 * line + 2 * pad), x1 - x0, 7 * line + 2 * pad), d);
