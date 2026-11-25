@@ -130,6 +130,8 @@ namespace Parity
 
         /// <summary>The guided walkthrough (N / B / Esc).</summary>
         public readonly Tour Tour = new Tour();
+        /// <summary>Outrun the Surge (J, or -surge; -surgeBot plays itself).</summary>
+        public readonly SurgeGame Surge = new SurgeGame();
         /// <summary>Frames until the axes are measured again (K, heavier skeletons): one frame
         /// for the card to say so before the measurement holds the main thread.</summary>
         public int RemeasureIn = -1;
@@ -165,9 +167,18 @@ namespace Parity
             // starting state, for scripted stills (-shot) and for opening a demo where it is wanted
             if (Arg("-scene") is string sc)
             {
-                int k = System.Array.IndexOf(new[] { "plaza", "concourse", "corridor", "palace" }, sc);
+                int k = System.Array.IndexOf(new[] { "plaza", "concourse", "corridor", "palace", "street" }, sc);
                 if (k < 0 && sc == "hub") k = 1;
                 if (k >= 0) Kind = (SceneKind)k;
+            }
+            var cl = System.Environment.GetCommandLineArgs();
+            if (System.Array.IndexOf(cl, "-surge") >= 0 || System.Array.IndexOf(cl, "-surgeBot") >= 0)
+            {
+                Kind = SceneKind.Street;
+                Surge.On = true;
+                Surge.Bot = System.Array.IndexOf(cl, "-surgeBot") >= 0;
+                if (Arg("-surgeMiss") is string sm) Surge.BotMiss = int.Parse(sm);
+                if (Arg("-surgeCatch") is string sc2) Surge.CatchAt = float.Parse(sc2, System.Globalization.CultureInfo.InvariantCulture);
             }
             Agents = Arg("-agents") is string a ? int.Parse(a) : Spec.DefaultAgents;
             if (Arg("-look") is string lk) Look = lk == "limit" ? Look.Divergence : lk == "tier" ? Look.Tiers : Look.Natural;
@@ -202,6 +213,23 @@ namespace Parity
             if (Table == null || AllocTable == null || CrowdWorld.CalibratedTheta == null || BaseTheta == null)
                 Calibrate();
             if (Base == null || Par == null) Rebuild(Agents);
+            if (Surge.On && Kind == SceneKind.Street) Surge.Attach(CamL, CamR);
+        }
+
+        void StartSurge()
+        {
+            Tour.On = false;
+            SetFreeCam(false);
+            Surge.On = true;
+            PendingScene = (int)SceneKind.Street;
+        }
+
+        void ExitSurge()
+        {
+            Surge.On = false; Surge.Bot = false;
+            Surge.Detach();
+            foreach (var c in new[] { CamL, CamR }) { c.cullingMask = ~0; c.fieldOfView = 55f; }
+            PendingScene = (int)SceneKind.Plaza;
         }
 
         /// <summary>Measured once per set, not authored (invariant 1): the sim axes by timing the
@@ -441,6 +469,14 @@ namespace Parity
         {
             var kb = Keyboard.current;
             if (kb == null) return;
+            if (Surge.On)
+            {
+                Surge.Keys(kb);
+                if (kb.hKey.wasPressedThisFrame) ShowHud = !ShowHud;
+                if (kb.cKey.wasPressedThisFrame) Look = (Look)(((int)Look + 1) % 3);
+                return;
+            }
+            if (kb.jKey.wasPressedThisFrame) { StartSurge(); return; }
             if (kb.fKey.wasPressedThisFrame) SetFreeCam(!FreeCam);
             if (kb.pKey.wasPressedThisFrame) Paused = !Paused;
             if (kb.hKey.wasPressedThisFrame) ShowHud = !ShowHud;
@@ -758,8 +794,18 @@ namespace Parity
             PostFx.On = Post;
             Shot();
             Keys();
+            if (Surge.WantExit) { Surge.WantExit = false; ExitSurge(); }
+            if (Surge.WantRestart) { Surge.WantRestart = false; if (Surge.On && Kind == SceneKind.Street) { Rebuild(Agents); Surge.Reset(); } }
             float flyDt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             if (FreeCam) Fly(flyDt);
+            if (Surge.Bot && Surge.On && !Surge.Running && !Surge.Over && Kind == SceneKind.Street && Time.frameCount > 90) Surge.Running = true;
+            if (Surge.On && (!Surge.Running || Kind != SceneKind.Street))
+            {
+                // waiting at the start line, or the run is over: the crowds hold still
+                if (Kind == SceneKind.Street) Surge.Pose(CamL, CamR, out _, out _);
+                Render();
+                return;
+            }
             if (Paused)
             {
                 // still flyable: look round a frozen crowd
@@ -772,12 +818,16 @@ namespace Parity
 
             Vector2 camXZ, camXZ2;
             float yaw, yaw2;
-            if (FreeCam) PlaceFree(CamL, out camXZ, out yaw);
-            else Place(CamL, orbitT, out camXZ, out yaw);
-            // co-op: the second viewer walks the orbit half a turn behind; compare: the same view
-            if (CoOp) Place(CamR, orbitT + 0.5f, out camXZ2, out yaw2);
-            else if (FreeCam) PlaceFree(CamR, out camXZ2, out yaw2);
-            else Place(CamR, orbitT, out camXZ2, out yaw2);
+            if (Surge.On) { Surge.Pose(CamL, CamR, out camXZ, out yaw); camXZ2 = camXZ; yaw2 = yaw; }
+            else
+            {
+                if (FreeCam) PlaceFree(CamL, out camXZ, out yaw);
+                else Place(CamL, orbitT, out camXZ, out yaw);
+                // co-op: the second viewer walks the orbit half a turn behind; compare: the same view
+                if (CoOp) Place(CamR, orbitT + 0.5f, out camXZ2, out yaw2);
+                else if (FreeCam) PlaceFree(CamR, out camXZ2, out yaw2);
+                else Place(CamR, orbitT, out camXZ2, out yaw2);
+            }
 
             Base.Join(); Par.Join();
             foreach (var w in new[] { Base, Par })
@@ -793,7 +843,8 @@ namespace Parity
             SetView(Par, 0, CoOp ? CamL : CamR);
             if (CoOp) SetView(Par, 1, CamR);
 
-            for (int s = 0; s < SimSpeed; s++)
+            int steps = Surge.On ? SurgeGame.SimSpeed : SimSpeed;
+            for (int s = 0; s < steps; s++)
             {
             if (s > 0) { Base.Join(); Par.Join(); }
             // the LOD camera is the render camera: what drives the tiers is what you see
@@ -807,7 +858,9 @@ namespace Parity
             Par.MatchBudgetMs = Budget == BudgetMode.Matched && !CoOp ? BaseSpendMs : -1f;
             Par.Step(camXZ, yaw, lastParMs);
             RecordEgress();
+            if (Surge.On) Surge.Step(CrowdWorld.Dt);
             }
+            if (Surge.On) Surge.Judge(Base, Par);
             lastBaseMs = Base.StepMs + RenderBaseMs;
             lastParMs = Par.StepMs + RenderParMs;
 
@@ -859,6 +912,8 @@ namespace Parity
             t = Time.realtimeSinceStartup;
             rendR.Draw(Par, CamR, CoOp ? 1 : 0);
             RenderParMs = (Time.realtimeSinceStartup - t) * 1000f;
+            // the mirrors are not either policy's work: drawn after the timed passes
+            if (Surge.On && Surge.MirL != null) { rendL.Draw(Base, Surge.MirL); rendR.Draw(Par, Surge.MirR); }
         }
 
         public float TraceCap() { return Cap; }

@@ -47,6 +47,7 @@ namespace Parity
                 case SceneKind.Hub: Hub(sun); break;
                 case SceneKind.Corridor: Corridor(sun); break;
                 case SceneKind.Palace: Palace(sun); break;
+                case SceneKind.Street: Street(sun); break;
                 default: Plaza(sun); break;
             }
             RenderSettings.sun = sun;

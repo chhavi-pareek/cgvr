@@ -104,6 +104,7 @@ namespace Parity
 
             hits.Clear();
             Box(new Rect(half - 1, 0, 2, h), new Color(0, 0, 0, 0.55f));
+            if (d.Surge.On && d.Kind == SceneKind.Street) { SurgeHud(d, w, h, half); return; }
             if (!d.ShowHud)
             {
                 GUI.Label(new Rect(12, h - line - 8, 400, line), "H: show the panels", small);

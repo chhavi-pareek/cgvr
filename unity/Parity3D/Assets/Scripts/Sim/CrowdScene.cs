@@ -14,7 +14,7 @@ using UnityEngine;
 
 namespace Parity
 {
-    public enum SceneKind { Plaza, Hub, Corridor, Palace }
+    public enum SceneKind { Plaza, Hub, Corridor, Palace, Street }
 
     public sealed class SceneSpec
     {
@@ -89,6 +89,18 @@ namespace Parity
                 // on the procession lane, which no seat block covers, looking up it to the north gate
                 JudgeAt = new Vector2(302.6f, 397.1f), JudgeDir = new Vector2(0.281f, 0.960f),
             },
+            new SceneSpec
+            {
+                // the Surge game's street (StreetScene). PROVISIONAL: the corridor's rates and core,
+                // since every gate is the corridor's door (1.6 m in a 0.6 m wall); the street has
+                // no calibration of its own yet
+                Kind = SceneKind.Street, Name = "street", Title = "Festival street",
+                Size = new Vector2(StreetScene.Length, StreetScene.Width), Focus = new Vector2(60f, 6f),
+                ESur = 0.01828, EMax = 0.05098, ERate = new[] { 0.00431, 0.01202, 0.04615, 0.05098 },
+                DefaultAgents = 3000, CamHeight = 6f, Orbit = 20f,
+                CorePace = 0.9960f, CoreKappa = StreetScene.Kappa(0.05060f),
+                JudgeAt = new Vector2(60f, 6f), JudgeDir = new Vector2(1f, 0f),
+            },
         };
 
         public static SceneSpec Get(SceneKind k) => All[(int)k];
@@ -108,6 +120,7 @@ namespace Parity
                 case SceneKind.Hub: return new HubScene(s);
                 case SceneKind.Corridor: return new CorridorScene(s);
                 case SceneKind.Palace: return new PalaceScene(s);
+                case SceneKind.Street: return new StreetScene(s);
                 default: return new PlazaScene(s);
             }
         }
@@ -322,6 +335,123 @@ namespace Parity
                 if (p.x > DoorX0 + 1e-3f && p.x < DoorX1 - 1e-3f && (p.y < Gap0 - 1e-3f || p.y > Gap1 + 1e-3f)) n++;
             }
             return n;
+        }
+    }
+
+    /// <summary>The Surge game's street: three lanes and a run of walls, each with up to three
+    /// gates, every gate the corridor's door (1.6 m in a 0.6 m wall). The crowd spawns behind the
+    /// runner and heads for the far end through the open gate nearest its lane in every wall.
+    /// Routes follow CorridorScene: a gate's mouth, the doorway, then the next wall, so no core
+    /// segment cuts a wall; each gate is a chokepoint at the corridor door's measured rate.</summary>
+    public sealed class StreetScene : CrowdScene
+    {
+        public const float Length = 420f, Width = 12f, FirstWall = 125f, WallStep = 28f, Half = 0.3f, Gap = 0.8f;
+        public const float SpawnX0 = 2f, SpawnX1 = 100f, Finish = 395f, ExitX = 410f;
+        public static readonly float[] LaneY = { 2f, 6f, 10f };
+        // X open, . closed: every wall leaves at least one gate and the open ones move about;
+        // wide open first, single gates later, like any runner's difficulty curve
+        static readonly string[] Pattern = { "XXX", "XXX", "X.X", "XX.", ".X.", "..X", "X..", ".X.", "X..", "..X" };
+        public static int Walls => Pattern.Length;
+        public static float WallX(int k) => FirstWall + k * WallStep;
+        public static bool Open(int k, int g) => Pattern[k][g] == 'X';
+        public static int GateAt(float y) => y < 4f ? 0 : y < 8f ? 1 : 2;
+        public static int WallNear(float x) => Mathf.Clamp(Mathf.RoundToInt((x - FirstWall) / WallStep), 0, Walls - 1);
+        public static bool InGap(int k, float y) { int g = GateAt(y); return Open(k, g) && Mathf.Abs(y - LaneY[g]) <= Gap; }
+
+        /// <summary>One rate per gate (wall-major); a closed gate is never crossed.</summary>
+        public static float[] Kappa(float perGate)
+        {
+            var a = new float[Pattern.Length * 3];
+            for (int k = 0; k < Pattern.Length; k++)
+                for (int g = 0; g < 3; g++) a[k * 3 + g] = Open(k, g) ? perGate : 0f;
+            return a;
+        }
+
+        public static int NearestOpen(int k, float y)
+        {
+            int best = 1; float bd = float.MaxValue;
+            for (int g = 0; g < 3; g++)
+            {
+                float d = Mathf.Abs(LaneY[g] - y);
+                if (Open(k, g) && d < bd) { bd = d; best = g; }
+            }
+            return best;
+        }
+
+        static Vector2 Mouth(int k, int g, float y) =>
+            new Vector2(WallX(k) - Half - 0.9f, Mathf.Clamp(y, LaneY[g] - 0.3f, LaneY[g] + 0.3f));
+        static Vector2 Via(int k, int g) => new Vector2(WallX(k) + Half + 0.7f, LaneY[g]);
+
+        public StreetScene(SceneSpec s) : base(s) { }
+
+        public override void SpawnOne(CrowdWorld w, int i, ref Rng r)
+        {
+            w.Pos[i] = new Vector2(r.Range(SpawnX0, SpawnX1), r.Range(0.3f, Width - 0.3f));
+            w.Speed[i] = r.Range(1.2f, 2.0f);
+            w.Stage[i] = 0;
+            w.SetGoal(i, Mouth(0, NearestOpen(0, w.Pos[i].y), w.Pos[i].y));
+        }
+
+        public override void Constrain(CrowdWorld w)
+        {
+            base.Constrain(w);
+            for (int i = 0; i < w.N; i++)
+            {
+                Vector2 p = w.Pos[i], q = w.PrevPos[i];
+                int k = WallNear(p.x);
+                float x0 = WallX(k) - Half, x1 = WallX(k) + Half;
+                bool outside = !InGap(k, p.y);
+                if (outside && p.x >= x0 && q.x < x0) p.x = x0 - 0.01f;
+                else if (outside && p.x <= x1 && q.x > x1) p.x = x1 + 0.01f;
+                if (p.x >= x0 && p.x <= x1)
+                {
+                    int g = NearestOpen(k, p.y);
+                    p.y = Mathf.Clamp(p.y, LaneY[g] - Gap, LaneY[g] + Gap);
+                }
+                w.Pos[i] = p;
+            }
+        }
+
+        public override int ChokeCrossed(CrowdWorld w, int i, Vector2 from, Vector2 to)
+        {
+            int k = WallNear(to.x);
+            float x1 = WallX(k) + Half;
+            return from.x < x1 && to.x >= x1 ? k * 3 + GateAt(to.y) : -1;
+        }
+
+        public override void AfterStep(CrowdWorld w, int frame, ref Rng r)
+        {
+            int last = 2 * Walls;
+            for (int i = 0; i < w.N; i++)
+            {
+                Vector2 p = At(w, i);
+                int s = w.Stage[i], k = s / 2;
+                if (s >= last)
+                {
+                    if (CoreDone(w, i) && !Reached(w, i)) w.SetGoal(i, w.Goal[i]);
+                }
+                else if ((s & 1) == 0)
+                {
+                    // as CorridorScene: a bound core turns at the mouth itself, and the doorway
+                    // segment starts from the mouth, never from wherever the crowd pressed the agent
+                    if (w.CoreBound ? CoreDone(w, i) : Reached(w, i) || p.x >= WallX(k) - Half - 0.5f)
+                    {
+                        var m = w.Goal[i];
+                        var v = Via(k, GateAt(m.y));
+                        w.Stage[i] = (sbyte)(s + 1);
+                        w.SetGoal(i, v);
+                        w.CoreFrom[i] = m; w.CoreP[i] = m;
+                        w.CoreLen[i] = Mathf.Max((v - m).magnitude, 0.001f);
+                    }
+                    else if (CoreDone(w, i)) w.SetGoal(i, w.Goal[i]);
+                }
+                else if (p.x > WallX(k) + Half)
+                {
+                    w.Stage[i] = (sbyte)(s + 1);
+                    if (k + 1 < Walls) w.SetGoal(i, Mouth(k + 1, NearestOpen(k + 1, p.y), p.y));
+                    else w.SetGoal(i, new Vector2(ExitX, Mathf.Clamp(p.y, 1f, Width - 1f)));
+                }
+            }
         }
     }
 }
