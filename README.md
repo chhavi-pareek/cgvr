@@ -75,11 +75,11 @@ flowchart LR
   A["Agent must<br/>choose"] --> B{"Model already<br/>answered this?"}
   B -- yes --> G["Use the<br/>model's answer"]
   B -- no --> C{"Would the surrogate<br/>stay under the cap?"}
-  C -- yes --> S["Act now,<br/>open to revision"]
   C -- no --> W["Wait for<br/>the model"]
-  S -. "asked when budget allows" .-> M["Local LLM"]
-  W --> M
-  M -- "one reply corrects<br/>many agents" --> B
+  C -- yes --> S["Act now,<br/>open to revision"]
+  W --> M["Local LLM"]
+  S -. "asked when<br/>budget allows" .-> M
+  M -- "one reply corrects<br/>many agents" --> G
   classDef model fill:#3E8BE4,stroke:#1F5FA8,color:#ffffff
   classDef fix fill:#45E0A0,stroke:#1E9A68,color:#06281a
   class M model
