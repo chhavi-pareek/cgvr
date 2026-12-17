@@ -1030,6 +1030,21 @@
   - Abstract: 249 words. Adds "A three-hour live run matched simulated drift within 1--24%". "We propose two mechanisms" dropped, with "Our speculative revision" instead.
   - Supplement: three paragraphs in Sec. `sec:r12` (PARITY-A's definition and shares formula, the selection rule, A1-A6; the wording styles, W0-W3, the GPU acceptance rule with commits 033006a/135352a; the live server, L2-L5), Tables S34-S36, 4 analyses rows, 14 register rows.
   - Build: main 18 pp, supplement 29 pp, 0 errors, 0 undefined refs; the overfull boxes are the template's, as before. Numbers audit: 8 unmatched: E_max x2; the T4 check numbers (0.0068, 98.1, 0.0061, 99.4), checked by hand against `bench/logs/ieee/r17/colab/check_Tesla_T4_full.txt`; and the 1.21-1.25 ratio, computed from 45.25/37.35 and 50.54/40.32. ICIIPC overlap 0.1-0.4%.
+- **Round 19 (2026-12-18 ~01:15; the user approved presenting C-rev as our proposed scheduler for the mean, beside PARITY for the tail). Pre-registered here and committed before any run.**
+  - **Why:** C-rev is cascade plus our revision and our pricing by revision (`cascade/rev-aware`). Rounds 10-18 ran it as "the strongest baseline we could build", and it beat PARITY on mean drift. The role change is post hoc: it was decided after seeing the seed 30-59 and 120-149 results below. The paper must say so.
+  - **Already seen** (round 8/11 runs, seeds 30-59): mean drift below the best standard baseline in 24/24 (median ratio 0.51), below cascade with revision but without the pricing in 24/24 (0.64; 24/24 and 0.64 again on seeds 120-149), below the best other baseline with revision in 21/24, above none; person p99 below the best standard in 20/24. x0.5 (round 12, seeds 0-29): 12/12 (0.70) and 12/12 (0.71). Crowd TV against a standard baseline has never been computed.
+  - **Runs:** `bench/logs/aci/scripts/r19.sh`, outputs `bench/logs/ieee/r19/`. Seeds 150-179, never run. Standard (C+r, C, VL, RR) and F+R (the same plus PARITY and C-rev), round 11 flags, factored kernel. 24 settings at x1, then 12 pairs at x0.5, N2000. No parameter changes.
+  - **Rules:** `bench/logs/aci/scripts/r19_rules.py`, committed with this entry. Paired Wilcoxon, Holm within each prediction, p < 0.01. "Best" is chosen per setting on the same seeds.
+  - **Predictions** (each also requires "higher in none"):
+    - **V1:** C-rev's mean drift is below the best standard baseline's in >= 22 of 24.
+    - **V2:** below cascade with revision (the pricing alone) in >= 22 of 24.
+    - **V3:** below the best other baseline with revision in >= 18 of 24.
+    - **V4:** crowd TV below the best standard baseline's in >= 20 of 24 (not seen before).
+    - **V5:** person p99 over the visit below the best standard baseline's in >= 16 of 24.
+    - **V6:** C-rev does not bound drift: in the Gemma museum PARITY with revision has less time over the cap at both N.
+    - **H1, H2 (x0.5):** V1 and V2 in >= 10 of 12 pairs.
+  - Reported without a prediction: time over the cap against the best standard; drift against PARITY; x0.5 against the best other baseline with revision (round 12/16 had it higher in 2 of 12).
+  - Check before launch: seeds 30-31 of the Qwen museum N1000 rerun today match the recorded round 8 and 11 runs in every field (20 of 20 runs).
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
