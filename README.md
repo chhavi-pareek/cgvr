@@ -71,15 +71,16 @@ A crowd of 2,000 would need 7 to 15 seconds of model time per simulated second o
 surrogate makes most choices, and the paper gets more out of each call in two ways.
 
 ```mermaid
-flowchart LR
-  A["Agent must<br/>choose"] --> B{"Model already<br/>answered this?"}
-  B -- yes --> G["Use the<br/>model's answer"]
-  B -- no --> C{"Would the surrogate<br/>stay under the cap?"}
-  C -- no --> W["Wait for<br/>the model"]
-  C -- yes --> S["Act now,<br/>open to revision"]
-  W --> M["Local LLM"]
-  S -. "asked when<br/>budget allows" .-> M
-  M -- "one reply corrects<br/>many agents" --> G
+%%{init: {"flowchart": {"rankSpacing": 26, "nodeSpacing": 60, "wrappingWidth": 320}}}%%
+flowchart TD
+  B("An agent must choose.<br/>Has the model already answered this?")
+  B -- no --> C("Would the surrogate stay under the cap?")
+  B -- yes --> G["Use the model's answer"]
+  C -- yes --> S["Act now, open to revision"]
+  C -- no --> W["Wait for the model"]
+  S -. "asked when budget allows" .-> M["Local LLM"]
+  W --> M
+  M -- "one reply corrects many agents" --> G
   classDef model fill:#3E8BE4,stroke:#1F5FA8,color:#ffffff
   classDef fix fill:#45E0A0,stroke:#1E9A68,color:#06281a
   class M model
