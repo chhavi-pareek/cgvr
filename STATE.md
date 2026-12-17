@@ -1045,6 +1045,11 @@
     - **H1, H2 (x0.5):** V1 and V2 in >= 10 of 12 pairs.
   - Reported without a prediction: time over the cap against the best standard; drift against PARITY; x0.5 against the best other baseline with revision (round 12/16 had it higher in 2 of 12).
   - Check before launch: seeds 30-31 of the Qwen museum N1000 rerun today match the recorded round 8 and 11 runs in every field (20 of 20 runs).
+  - **Results (2026-12-18 02:50, 72 of 72 jobs, no errors; `r19_rules.py` unchanged since 77f1e55): all eight predictions hold, higher in none.**
+    - V1 24/24 (median ratio 0.52, range 0.05-0.81). V2 24/24 (0.64, 0.42-0.82). V3 20/24 (0.78, 0.50-1.00; not significant in the Gemma museum and Gemma station, both N). V4 24/24 (0.48, 0.04-0.72). V5 20/24 (0.76, 0.15-1.04; not significant in the Llama airport and Mistral station, both N). V6 2/2 (0.180% and 0.193% against C-rev's 0.553% and 1.103%). H1 12/12 (0.71, 0.38-0.90). H2 12/12 (0.72, 0.50-0.86).
+    - Without a prediction, x1: time over the cap against the best standard lower in 6, higher in 0 (Gemma station 0.083% and 0.056% against 0.024% and 0.023%, Holm p 0.057 and 0.092). Mean drift against PARITY with revision lower in 18, higher in 0.
+    - Without a prediction, x0.5: against the best other baseline with revision lower in 7, **higher in 2** (Gemma museum 55.7 against 34.2, Mistral museum 27.3 against 17.2, both C+r). Against PARITY lower in 7, **higher in 3** (Gemma, Mistral and Llama museums: x1.82, x1.69, x1.10). The same three, at nearly the same ratios, on seeds 0-29 (round 12) and 120-149 (round 16). So C-rev is the scheduler for the mean only while the model is not scarce; the earlier paper text did not say this.
+    - Model calls: C-rev within 5% of the best standard baseline's except the Gemma museum, +8 to +11% at x1.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
