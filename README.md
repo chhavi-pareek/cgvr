@@ -1,171 +1,194 @@
-# PARITY
+<p align="center">
+  <img src="docs/img/banner.png" alt="PARITY: nobody drifts unnoticed. Drift-capped crowds, driven by language models or rendered in real time." width="100%">
+</p>
 
-**Crowds of thousands on a fixed compute budget, with a cap on how far any one agent may drift.**
+<h3 align="center">Energy-Frugal LLM Agent Crowds:<br>Reusing Replies and Capping Per-Agent Drift</h3>
 
-A simulated crowd cannot give every person full behaviour, navigation, animation and geometry on every
-frame, or a language-model call for every decision. Something has to be approximated. Most systems choose
-by distance from the camera and never check what that did to the people nobody was watching.
+<p align="center">
+  Chhavi Pareek · Hitarth Mehra · Chetan M Patil · Hemavathy R<br>
+  <sub>Department of Computer Science and Engineering, RV College of Engineering, Bengaluru</sub>
+</p>
 
-PARITY keeps a running error account for every agent. It spends the budget where it matters most, and
-steps in to repair an agent whose error is about to pass a set cap, whether or not anyone is looking.
+<p align="center">
+  <b>Accepted at GreenTechCom 2027</b> · 1st International Conference on Green Energy, Computing, and Communications
+</p>
 
-The repository applies this idea to two problems:
+<p align="center">
+  <a href="https://youtu.be/ryO4jXtrnhI"><b>Demo video</b></a> &nbsp;·&nbsp;
+  <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp;
+  <a href="#results"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#quick-start"><b>Quick start</b></a> &nbsp;·&nbsp;
+  <a href="#reproduce-the-paper"><b>Reproduce</b></a> &nbsp;·&nbsp;
+  <a href="#citation"><b>Cite</b></a>
+</p>
 
-| | What is rationed | What is bounded | Where |
-|---|---|---|---|
-| **LLM-driven crowds** (the paper) | calls to a local 7–9B model | each agent's drift from the model's own choices | [`llm/`](llm), [`bench/llm_agents.py`](bench/llm_agents.py) |
-| **Real-time rendered crowds** (the demo) | milliseconds per frame | each agent's drift from full simulation | [`alloc/`](alloc), [`unity/`](unity) |
+---
 
-**Contents:** [Demo](#demo) · [Paper](#paper) · [How it works](#how-it-works) · [Results](#results) ·
-[Getting started](#getting-started) · [Repository layout](#repository-layout)
+A simulated crowd of thousands cannot give everyone full detail. Most people have to run on cheap
+stand-ins, and stand-ins slowly **drift** from what the full simulation, or the language model, would
+have done. Most systems never check how far, least of all for the people nobody is watching.
 
-## Demo
+PARITY keeps an error account for every person. It spends a fixed budget where it matters most, and
+steps in when anyone's drift is about to pass a set cap, on screen or off.
 
-[![Watch the PARITY demo on YouTube](docs/img/demo.jpg)](https://youtu.be/ryO4jXtrnhI)
+<p align="center">
+  <a href="https://youtu.be/ryO4jXtrnhI"><img src="docs/img/demo.webp" alt="Two copies of one crowd. On the left, the MassLOD-style baseline turns red as people drift past the cap. On the right, PARITY's crowd stays blue, with green flashes where it repairs people." width="92%"></a>
+</p>
+<p align="center">
+  <sub>The same 6,000 people under a MassLOD-style baseline (left) and PARITY (right), with the same compute budget.<br>
+  Red is past the cap; a green flash is a repair. <b>Click for the full demo (1 min 26 s).</b></sub>
+</p>
 
-**[▶ Watch the demo on YouTube](https://youtu.be/ryO4jXtrnhI)** (1 min 26 s)
+## Inside the demo
 
-Two copies of one 6,000-person crowd, with the same start and the same camera. **Left:** a baseline that
-follows the rules of MassLOD, Unreal Engine 5's crowd system. **Right:** PARITY, given the same compute
-budget unless the tour changes it on purpose. In the drift view, red means past the cap and a green flash
-means PARITY has just repaired that person.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/inspect.jpg" alt="The inspector panel showing one tagged person in both crowds"></td>
+    <td width="50%"><img src="docs/img/look_away.jpg" alt="PARITY's crowd flashing green with repairs as the camera returns"></td>
+  </tr>
+  <tr>
+    <td><b>Inspect anyone.</b> Click a person to see what each method spends on them, and how far they have drifted.</td>
+    <td><b>Look away, then come back.</b> The baseline's person kept drifting. PARITY's was repaired while nobody was watching.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/meter_off.jpg" alt="With the error ledger off, parts of PARITY's crowd turn red"></td>
+    <td><img src="docs/img/decides.jpg" alt="Both crowds coloured by body detail, with a plot of the time PARITY gives each person"></td>
+  </tr>
+  <tr>
+    <td><b>Switch the ledger off.</b> On a tight budget, PARITY's crowd starts turning red too. Switch it on and the repairs begin.</td>
+    <td><b>Watch it decide.</b> Colour is the body detail each person gets. Drag the budget and the whole crowd re-plans.</td>
+  </tr>
+</table>
 
-The video follows the demo's guided tour: flying through the crowd, inspecting one person in both copies,
-looking away and coming back, switching the error ledger off and on, and changing the budget live. It ends
-with two players sharing one PARITY crowd.
+## How it works
+
+The same idea runs in two places: rationing **calls to a language model** (the paper), and rationing
+**milliseconds per frame** (the demo).
+
+### Crowds driven by a language model
+
+A crowd of 2,000 would need 7 to 15 seconds of model time per simulated second on our laptop. So a small
+surrogate makes most choices, and the paper gets more out of each call in two ways.
+
+```mermaid
+flowchart LR
+  A["Agent must<br/>choose"] --> B{"Model already<br/>answered this?"}
+  B -- yes --> G["Use the<br/>model's answer"]
+  B -- no --> C{"Would the surrogate<br/>stay under the cap?"}
+  C -- yes --> S["Act now,<br/>open to revision"]
+  C -- no --> W["Wait for<br/>the model"]
+  S -. "asked when budget allows" .-> M["Local LLM"]
+  W --> M
+  M -- "one reply corrects<br/>many agents" --> B
+  classDef model fill:#3E8BE4,stroke:#1F5FA8,color:#ffffff
+  classDef fix fill:#45E0A0,stroke:#1E9A68,color:#06281a
+  class M model
+  class S,W fix
+```
+
+- **Speculative revision.** A surrogate's choice takes effect at once. If the model later answers the same
+  situation, the choice is kept or resampled so that it follows the model's distribution exactly.
+- **The PARITY ledger.** Every agent is charged for its estimated drift. A choice that would pass the cap
+  waits for the model.
+
+### Crowds rendered in real time
+
+Every frame, PARITY picks a level of detail for each person on four axes. It solves a knapsack under two
+budgets at once: frame time for the crowd, and the drift cap for each person.
+
+| Axis | Full | | | Cheapest |
+|---|---|---|---|---|
+| Behaviour | 16-d latent | 8-d latent | 4-d latent | surrogate |
+| Navigation | ORCA, 10 neighbours | ORCA, 4 neighbours | separation | none |
+| Animation | 12 joints | 8 joints | 3 joints | frozen |
+| Geometry | full mesh | reduced mesh | minimal mesh | impostor |
+
+Costs are timed on the running machine, never written in by hand. Goals, routes and queue places are always
+simulated, so they are never traded away.
 
 <details>
-<summary><b>More scenes</b> (baseline left, PARITY right; orange rings mark drifted agents)</summary>
+<summary><b>Three scenes</b>, baseline on the left and PARITY on the right; orange rings mark drifted people</summary>
+<br>
 
-| Open plaza | Transit hub with a ticket queue | Corridor with a bottleneck |
+| Open plaza | Transit hub | Corridor with a bottleneck |
 |---|---|---|
 | ![Plaza](docs/img/plaza.jpg) | ![Transit hub](docs/img/hub.jpg) | ![Corridor](docs/img/corridor.jpg) |
 
 </details>
 
-## Paper
-
-> **Energy-Frugal LLM Agent Crowds: Reusing Replies and Capping Per-Agent Drift**<br>
-> Chhavi Pareek, Hitarth Mehra, Chetan M Patil, Hemavathy R<br>
-> *GreenTechCom 2027 (IEEE), Bhubaneswar, India, February 2027. Accepted, to appear.*
-
-On our laptop, a crowd of 2,000 LLM-driven agents would need 7 to 15 seconds of model time per simulated
-second, so a small surrogate model has to make most of the decisions. The paper gets more out of each call
-in two ways:
-
-- **Speculative revision.** The surrogate's choice takes effect at once. If the model later answers the
-  same situation, the choice is kept or resampled so that it follows the model's distribution exactly.
-  One reply can correct many agents.
-- **The PARITY ledger.** Each agent is charged for its estimated drift. A choice that would push the
-  charge past the cap waits for the model instead. Because drift has to be predicted here, the cap can
-  occasionally be passed; the results below say how often.
-
-```bibtex
-@inproceedings{pareek2027energyfrugal,
-  title     = {Energy-Frugal {LLM} Agent Crowds: Reusing Replies and Capping Per-Agent Drift},
-  author    = {Pareek, Chhavi and Mehra, Hitarth and Patil, Chetan M and R, Hemavathy},
-  booktitle = {2027 1st International Conference on Green Energy, Computing, and Communications (GreenTechCom)},
-  year      = {2027},
-  note      = {Accepted, to appear}
-}
-```
-
-## How it works
-
-### LLM-driven crowds
-
-```mermaid
-flowchart LR
-  A["Agent must decide"] --> C{"Model's answer<br/>already cached?"}
-  C -- yes --> ACT["Act"]
-  C -- no --> L{"Surrogate's choice<br/>fits under the cap?"}
-  L -- yes --> S["Act now,<br/>open to revision"]
-  L -- no --> W["Wait for the model<br/>(30 s at most)"]
-  W --> Q["Scheduler<br/>fixed call budget"]
-  S -.-> Q
-  Q --> M["Local LLM"]
-  M -- "each reply: cached, revises open choices,<br/>retrains surrogate, recalibrates charges" --> C
-```
-
-### Real-time rendered crowds
-
-Every frame, PARITY picks one tier per axis for each agent. This is a multiple-choice knapsack under two
-budgets: the frame time for the whole crowd, and the drift cap for each agent.
-
-| Axis | Tier 0 | Tier 1 | Tier 2 | Tier 3 |
-|---|---|---|---|---|
-| Behaviour | latent, 16 dims | latent, 8 dims | latent, 4 dims | surrogate |
-| Navigation | ORCA, 10 neighbours | ORCA, 4 neighbours | separation | none |
-| Animation | 12-joint gait | 8 joints | 3 joints | frozen pose |
-| Geometry | full mesh | reduced mesh | minimal mesh | impostor |
-
-```mermaid
-flowchart LR
-  CORE["View-invariant core<br/>goal, route, exit, queue"] --> SAL["Salience<br/>size on screen, occlusion"]
-  SAL --> ALLOC["Knapsack allocator<br/>Lagrangian bisection"]
-  CTRL["Frame-time controller"] --> ALLOC
-  LED["Error ledger<br/>drift cap per agent"] --> ALLOC
-  POP["Pop ledger<br/>limits visible switching"] --> ALLOC
-  ALLOC --> FINE["Simulate each agent<br/>at its tier"]
-  ALLOC --> REND["Instanced renderer"]
-  FINE -- "drift" --> LED
-  REND -- "measured time" --> CTRL
-```
-
-Five rules hold throughout:
-
-1. Costs are measured on the running machine, never written in by hand.
-2. Behaviour and animation decode from one learned latent, so their errors share a unit.
-3. No configuration may take an agent past its drift cap.
-4. Goals, routes, exits and queue places are always simulated and never traded away.
-5. Each frame's tiers order the next frame's work.
-
 ## Results
 
-### LLM-driven crowds (the paper)
+### The paper: language-model crowds
 
-Four open 7–9B models, three scenarios and two crowd sizes make 24 settings, each run on 30 paired seeds.
+**Revision saves about 30% of the calls.** It lowered average drift for all five schedulers in all 24 settings
+(four 7–9B models, three scenarios, two crowd sizes, 30 seeds each).
 
-| Question | Result |
-|---|---|
-| Does revision help? | Mean drift fell for all five schedulers in all 24 settings. The same mean drift took about 30% fewer calls. |
-| Does PARITY save calls? | In the museum evacuation, PARITY with revision matched the best standard scheduler using 46–47% of its calls. In the airport it needed 7% more. |
-| Does the ledger protect individuals? | In the Gemma museum, with revision on for everyone, agents spent 0.11–0.16% of their time over the cap under PARITY, 2.2–2.5 times less than under the best baseline. |
-| What does that cost? | Agents waited 16–19 s per agent-hour. A revision-aware cascade had lower mean drift in 20 of 24 settings, so it is the better choice if only the average matters. |
-| How much energy? | 15–20 J per model call and 0.53 mJ per scheduler decision, from one laptop's own battery telemetry. |
+**With revision, PARITY needs under half the calls in the museum, and its agents spend the least time past the cap.**
 
-### Real-time rendered crowds
+<p align="center">
+  <img src="docs/img/results.png" alt="Left: calls needed to match the best standard scheduler's drift. PARITY needs 47, 46 and 107 percent in the Qwen museum, Gemma museum and Qwen airport; the revision-aware cascade needs 38, 67 and 63 percent. Right: share of time over the cap in the Gemma museum. PARITY 0.16 percent, others 0.35 to 1.69 percent." width="96%">
+</p>
 
-Measured on an Apple M4 laptop with 8,000 agents unless stated.
+**The scheduler is almost free.** A model call used 15–20 J on our laptop; a PARITY decision used 0.53 mJ.
 
-| Question | Result |
-|---|---|
-| Is drift bounded? | PARITY's worst agent stayed at or below 0.99 of the cap in every run (plaza and palace, three seeds). The MassLOD baseline's reached 4.2–6.1 times the cap. |
-| Is the picture better? | Not at the baseline's own frame time of about 7 ms. With 10–20 ms, PARITY reaches image quality that no baseline setting we tried does. |
-| Does the crowd behave like the full simulation? | Ten minutes into the palace evacuation, PARITY had 4–5% more people out than the full simulation; the baseline had 66–71% more. In a 260-agent corridor, PARITY's door flow was 8–19% low and the baseline's 42–59% high. PARITY's walking and gate rates are calibrated on one full-simulation run. |
-| Does the allocator scale? | On a Tesla T4, the CUDA version makes the same choices as the serial reference, 23 times faster at 10,000 agents and 106 times faster at 100,000. |
-| Is the engine port correct? | The C# allocator agreed with the Python reference on all 158,560 agent decisions checked. |
+**Where it does not help.** In the airport, where plans change without warning, PARITY saved no calls. Its
+agents also wait: 16–19 s per agent-hour in the Gemma museum. If only the crowd's average matters, the
+revision-aware cascade is the better choice: it had lower average drift in 20 of the 24 settings. Drift has to
+be predicted here, so the cap is occasionally passed.
 
-[STATE.md](STATE.md) is the full research log. It includes the predictions recorded before each run, the
-ones that failed, and the known limits.
+### The demo: real-time crowds
 
-## Getting started
+Measured with 8,000 people on an Apple M4 unless stated.
 
-### Python
+| | MassLOD-style baseline | PARITY |
+|---|:--:|:--:|
+| Worst person's drift, as a multiple of the cap | 4.2 to 6.1× | **at most 0.99×** |
+| Extra people out after 10 minutes of evacuation, against full simulation | +66 to +71% | **+4 to +5%** |
+| Door flow in a 260-person corridor, against full simulation | +42 to +59% | **−8 to −19%** |
 
-The simulator, allocators and LLM experiments were run on Python 3.14.
+- **Picture quality:** no better than the baseline at its own frame time of about 7 ms. With 10–20 ms, PARITY
+  reaches quality that no baseline setting we tried does.
+- **Calibration:** PARITY's walking and gate rates come from one full-simulation run.
+- **Scale:** on a Tesla T4, the CUDA allocator makes the same choices as the serial one, 23× faster at 10,000
+  people and 106× faster at 100,000.
+- **Correctness:** the C# engine port matched the Python reference on all 158,560 decisions checked.
+
+[`STATE.md`](STATE.md) is the full research log, including the predictions made before each run and the ones
+that failed.
+
+## Quick start
 
 ```bash
-git clone https://github.com/chhavi-pareek/cgvr && cd cgvr
+git clone https://github.com/chhavi-pareek/cgvr.git && cd cgvr
 python3 -m venv .venv && source .venv/bin/activate
-pip install numpy scipy numba matplotlib pytest     # latent/ also needs: torch sentence-transformers
-pytest -q tests/                                    # about 5 minutes
+pip install numpy scipy numba matplotlib pytest      # latent/ also needs torch and sentence-transformers
+
+pytest -q tests/                                     # test suite, about 5 minutes
 ```
 
-### Try the paper's method (about 10 seconds, no LLM needed)
+We used Python 3.14.
 
-The models' recorded answers are in `llm/tables/`, so the schedulers can be compared without running a
-model. This is the Gemma museum with 1,000 agents and two of the paper's thirty seeds:
+**The Unity demo.** The repository holds the project's `Assets/` only. Create an empty Unity 6 project (built-in
+render pipeline), point the script at it, then open it and press Play:
+
+```bash
+export PARITY_UNITY_PROJECT=/path/to/project
+export PARITY_UNITY_BIN=/path/to/Unity               # the editor binary
+bash tools/sync_unity.sh --smoke                     # copy the assets, compile, run the smoke test
+```
+
+| Key | Action |
+|---|---|
+| `N` / `B` | next / previous chapter of the guided tour |
+| `F` | fly with `WASD`, `Q` / `E` and right-drag; again to return to orbit |
+| click, `1`, `2` | inspect a person, go to them, look away |
+| `L` | error ledger on / off |
+| `C` | colour by clothing, drift or detail |
+
+## Reproduce the paper
+
+The models' recorded answers are in [`llm/tables/`](llm/tables), so no language model is needed. This compares
+PARITY with two other schedulers in the Gemma museum, on two of the paper's 30 seeds, in about 10 seconds:
 
 ```bash
 python -m bench.llm_agents --scenario museum_mem --model gemma2:9b --agents 1000 --seconds 900 --seeds 30 31 \
@@ -174,55 +197,46 @@ python -m bench.llm_agents --scenario museum_mem --model gemma2:9b --agents 1000
   --policies "parity/risk strict reh wait 30" round_robin cascade/rev-aware
 ```
 
-For the paper's other settings, change `--scenario` (`station_mem`, `museum_mem`, `airport_mem`), `--model`
-(`qwen2.5:7b`, `gemma2:9b`, `mistral:7b`, `llama3.1:8b`), `--agents` and `--seeds` (30–59). Station runs use
-`--seconds 1800`.
+| For | Change |
+|---|---|
+| Other scenarios | `--scenario` `station_mem` (with `--seconds 1800`), `museum_mem`, `airport_mem` |
+| Other models | `--model` `qwen2.5:7b`, `gemma2:9b`, `mistral:7b`, `llama3.1:8b` |
+| The full runs | `--agents 1000 2000 --seeds $(seq 30 59)` |
+| A different call budget | `--speed` `0.25`, `0.5`, `2` or `4` |
+| No revision | drop the `--prefetch` line and `cascade/rev-aware` |
 
-### Unity demo
-
-The repository holds the project's `Assets/` only. Create an empty Unity 6 project (built-in render
-pipeline), then:
-
-```bash
-export PARITY_UNITY_PROJECT=/path/to/project
-export PARITY_UNITY_BIN=/path/to/Unity              # the editor binary
-bash tools/sync_unity.sh --smoke                    # copy the assets, compile, run the smoke test
-```
-
-Open the project and press Play. The demo starts by itself in any scene; press `N` to begin the guided tour.
-
-| Key | Action | Key | Action |
-|---|---|---|---|
-| `N` / `B` | next / previous tour chapter | `F` | fly (`WASD`, `Q`/`E`, right-drag) or return to orbit |
-| click, `1`, `2` | inspect a person, go to them, look away | `L` | error ledger on / off |
-| `C` | colour by clothing, drift or tier | `Esc` | leave the tour and show every panel |
-
-### Other entry points
-
-```bash
-python -m tools.gen_oracle_cases                    # check the C# allocator against Python (needs dotnet)
-python -m bench.gpu_share --live                    # a live LLM and the renderer on one GPU (needs Ollama)
-bash tools/build_bench.sh win64                     # standalone benchmark, runs without Unity
-```
+The energy measurements came from the laptop's battery telemetry; that probe is not in this repository.
 
 ## Repository layout
 
-| Path | Contents |
-|---|---|
-| [`llm/`](llm) | scenarios, surrogate, PARITY scheduler, live model server, recorded model answers |
-| [`alloc/`](alloc) | knapsack allocators (serial, threaded, CUDA, OpenACC) and the error and pop ledgers |
-| [`sim/`](sim) | Python crowd simulator, scenes, navigation, surrogate behaviour |
-| [`latent/`](latent) | behaviour corpus, sentence embedding, autoencoder |
-| [`order/`](order) | study of work ordering on the GPU |
-| [`unity/`](unity) | Unity demo and engine port, and the C#-against-Python checker |
-| [`bench/`](bench), [`figures/`](figures) | experiments and plotting scripts |
-| [`tests/`](tests), [`tools/`](tools) | test suite; Unity sync, build and data tools |
-| [`paper/`](paper), [`notebooks/`](notebooks) | earlier result tables and theory appendix; Colab GPU runs |
-| [`docs/`](docs) | images, original proposal, Mysore Palace site data |
+```
+llm/              scenarios, surrogate, PARITY scheduler, recorded model answers
+alloc/            knapsack allocators (serial, threaded, CUDA, OpenACC), error and pop ledgers
+sim/              Python crowd simulator, scenes, navigation
+latent/           behaviour corpus, sentence embedding, autoencoder
+order/            GPU work-ordering study
+unity/            the Unity demo, and the checker for its C# port
+bench/            experiments
+figures/          plotting scripts
+tests/            test suite
+tools/            Unity sync and build, map data
+paper/            earlier result tables and theory appendix
+notebooks/        Colab GPU runs
+docs/             images, proposal, Mysore Palace site data
+```
 
-## Acknowledgements
+## Citation
 
-Developed at RV College of Engineering, Bengaluru, for Computer Graphics and Virtual Reality (CS373IA) and
-Parallel Architecture and GPU Programming (CS372IA). The palace scene uses map data © OpenStreetMap
-contributors. MassLOD and Unreal Engine belong to Epic Games; the baseline here is our own
-reimplementation of MassLOD's rules.
+```bibtex
+@inproceedings{parity2027,
+  title     = {Energy-Frugal {LLM} Agent Crowds: Reusing Replies and Capping Per-Agent Drift},
+  author    = {Pareek, Chhavi and Mehra, Hitarth and Patil, Chetan M and R, Hemavathy},
+  booktitle = {2027 1st International Conference on Green Energy, Computing, and Communications (GreenTechCom)},
+  year      = {2027},
+  note      = {To appear}
+}
+```
+
+<sub>Built at RV College of Engineering for Computer Graphics and Virtual Reality (CS373IA) and Parallel
+Architecture and GPU Programming (CS372IA). Palace map data © OpenStreetMap contributors. The baseline is our own
+implementation of the rules of MassLOD, the crowd system in Unreal Engine 5 by Epic Games.</sub>
