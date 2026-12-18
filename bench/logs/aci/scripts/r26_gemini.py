@@ -87,9 +87,10 @@ def ask(model, c, rot, i):
 
 def sample(model, ctxs):
     s, k = state(model), MODELS[model]
-    jobs = [(int(c), rot, i) for c in ctxs if not s["done"][c] for rot in range(6) for i in range(k)]
+    # only the answers still missing: a request that failed after its retries (e.g. a daily quota) is asked again on a rerun
+    have = s["counts"].sum(2) + s["other"]
+    jobs = [(int(c), rot, i) for c in ctxs for rot in range(6) for i in range(int(have[c, rot]), k)]
     print(f"{model}: {len(jobs)} requests for {len(jobs) // (6 * k)} contexts; spent so far ${spent():.3f}", flush=True)
-    got = {}
     with cf.ThreadPoolExecutor(16) as ex:
         futs = {ex.submit(ask, model, *j): j for j in jobs}
         for n, f in enumerate(cf.as_completed(futs), 1):
@@ -101,9 +102,8 @@ def sample(model, ctxs):
                 else:
                     s["other"][c, rot] += 1
                 s["tokens"] += (tin, tout)
-            got[c] = got.get(c, 0) + 1
-            if got[c] == 6 * k:
-                s["done"][c] = True
+                if s["counts"][c].sum() + s["other"][c].sum() == 6 * k:
+                    s["done"][c] = True
             if n % 500 == 0 or n == len(jobs):
                 save(model, s)
                 cost = spent()
