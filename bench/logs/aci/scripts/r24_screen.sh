@@ -1,4 +1,5 @@
 #!/bin/zsh
+setopt sh_word_split
 # Round 24 screen (rule in STATE.md): the visit ledger on the development pair, Qwen museum with memory, seeds 0-29,
 # prefetch + revision, N 1000 and 2000. PARITY and C-rev beside six variants (drain 0.005/0.01/0.02 nats/s x depth 10/20).
 cd "/Users/user/Documents/Sem VII Notes/CGVR (CS373IA)/EL/cgvr"
