@@ -15,6 +15,8 @@ Ollama's template and default system prompt); prefix caching is off so that no t
 Round 21, in the same runtime afterwards (models already downloaded):
     !cd cgvr && git pull -q && python bench/logs/aci/scripts/gpu_colab.py freetext   # then download /content/freetext_out.zip
 builds the bf16 answer table of the free-text museum (llm/freetext.py, 165,888 contexts) for each model, prefix caching on.
+Round 22: `gpu_colab.py exits` builds the two-exit room's tables (llm/exits.py) under all six rotations of the options,
+then download /content/exits_out.zip.
 """
 import json
 import os
@@ -131,28 +133,48 @@ def freetext(model):
     print(model, "free-text table done; letter mass min", round(float(mass.min()), 3), flush=True)
 
 
+def exits(model):
+    """The two-exit room's bf16 tables, one per rotation of the options (the order-free reference is their mean)."""
+    import numpy as np
+    from vllm import SamplingParams
+
+    from llm import exits as scn
+    from llm import policy
+    llm = load(model, True)
+    sp = SamplingParams(temperature=0, max_tokens=1, logprobs=20)
+    for rot in range(policy.N_ACT):
+        outs = llm.generate([render(model, scn.prompt(c, rot)) for c in range(scn.N_CTX)], sp, use_tqdm=False)
+        d = [policy.letter_dist(((v.decoded_token, v.logprob) for v in o.outputs[0].logprobs[0].values()), rot) for o in outs]
+        np.savez(os.path.join(EX_OUT, f"{model.replace(':', '_')}_exits_rot{rot}_bf16.npz"), P=np.array([x[0] for x in d]),
+                 letter_mass=np.array([x[1] for x in d]), model=model, hf=MODELS[model], rot=rot,
+                 first_prompt=scn.prompt(0, rot), last_prompt=scn.prompt(scn.N_CTX - 1, rot))
+    print(model, "exits tables done", flush=True)
+
+
 FT_OUT = OUT.replace("gpu_out", "freetext_out") if os.path.isdir("/content") else os.path.join(ROOT, "bench", "logs", "ieee", "r21", "gpu")
+EX_OUT = OUT.replace("gpu_out", "exits_out") if os.path.isdir("/content") else os.path.join(ROOT, "bench", "logs", "ieee", "r22", "gpu")
 
 
-def main(ft=False):
-    os.makedirs(FT_OUT if ft else OUT, exist_ok=True)
+def main(mode=None):
+    out = {None: OUT, "freetext": FT_OUT, "exits": EX_OUT}[mode]
+    os.makedirs(out, exist_ok=True)
     for model in MODELS:
-        done = (os.path.join(FT_OUT, f"{model.replace(':', '_')}_museum_freetext_bf16.npz") if ft else
-                os.path.join(OUT, f"{model.replace(':', '_')}.json"))
-        if os.path.exists(done):
+        tag = model.replace(':', '_')
+        done = {None: f"{tag}.json", "freetext": f"{tag}_museum_freetext_bf16.npz", "exits": f"{tag}_exits_rot5_bf16.npz"}[mode]
+        if os.path.exists(os.path.join(out, done)):
             continue
-        r = subprocess.run([sys.executable, os.path.abspath(__file__)] + (["freetext"] if ft else []) + [model])  # a fresh process frees the GPU
+        r = subprocess.run([sys.executable, os.path.abspath(__file__)] + ([mode] if mode else []) + [model])  # a fresh process frees the GPU
         if r.returncode:
             print(f"{model}: failed (exit {r.returncode}); gated models need HF_TOKEN and an accepted licence", flush=True)
     if os.path.isdir("/content"):
-        z = "/content/freetext_out.zip" if ft else "/content/gpu_out.zip"
-        subprocess.run(["zip", "-qrj", z, FT_OUT if ft else OUT])
+        z = f"/content/{os.path.basename(out)}.zip"
+        subprocess.run(["zip", "-qrj", z, out])
         print("download", z)
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args[:1] == ["freetext"]:
-        freetext(args[1]) if len(args) > 1 else main(ft=True)
+    if args[:1] in (["freetext"], ["exits"]):
+        {"freetext": freetext, "exits": exits}[args[0]](args[1]) if len(args) > 1 else main(args[0])
     else:
         one(args[0]) if args else main()
