@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -28,6 +29,8 @@ D = "bench/logs/ieee/r26"
 MODELS = {"gemini-3.5-flash-lite": 5, "gemini-3.6-flash": 4, "gemma-4-31b-it": 4}  # samples per context and rotation
 PRICE = {"gemini-3.5-flash-lite": (0.30, 2.50), "gemini-3.6-flash": (0.75, 3.75),  # USD per 1M tokens in, out (Dec 2026);
          "gemma-4-31b-it": (0.0, 0.0)}                                               # Gemma 4: free of charge
+RPM = {"gemma-4-31b-it": 28}                     # the key's Tier 1 limit for Gemma 4 is 30 a minute (measured 2026-12-18)
+_gate, _next = threading.Lock(), [0.0]
 BUDGET_USD = 4.6                                                                     # under the 500 rupees allowed
 SEEDS, N, SECONDS = list(range(240, 270)), 1000, 900
 ANS = re.compile(r"^\W*([A-F])(?![A-Za-z])")                                         # "B", "B)", "**B**", "B." -> B
@@ -57,6 +60,15 @@ def spent():
     return sum(PRICE[m][0] * s["tokens"][0] / 1e6 + PRICE[m][1] * s["tokens"][1] / 1e6 for m, s in ((m, state(m)) for m in MODELS))
 
 
+def pace(model):
+    """Space request starts at 60/RPM s for a model with a per-minute limit, whatever the number of threads."""
+    if model in RPM:
+        with _gate:
+            t = max(time.monotonic(), _next[0])
+            _next[0] = t + 60 / RPM[model]
+        time.sleep(max(0.0, t - time.monotonic()))
+
+
 def ask(model, c, rot, i):
     """One sampled answer: (action or -1 for anything but a letter, input tokens, output tokens incl. thinking)."""
     seed = int(hashlib.sha1(f"{model}|{c}|{rot}|{i}".encode()).hexdigest()[:7], 16)
@@ -67,6 +79,7 @@ def ask(model, c, rot, i):
                                  data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
     for attempt in range(8):
+        pace(model)
         try:
             out = json.loads(urllib.request.urlopen(req, timeout=60).read())
             break
