@@ -10,7 +10,7 @@ for n in 1000 2000; do
   out=$D/screen_FR_museum_mem_qwen2.5_N$n
   grep -q "runs written" $out.log 2>/dev/null && continue
   PYTHONPATH=. .venv/bin/python -u -m bench.llm_agents --scenario museum_mem --model qwen2.5:7b $COM --visit 0.005 0.01 0.02 --visit-cap 10 20 \
-    --agents $n --seconds 900 --seeds $S --policies "parity/risk strict reh wait 30" "cascade/rev-aware" \
+    --agents $n --seconds 900 --seeds ${=S} --policies "parity/risk strict reh wait 30" "cascade/rev-aware" \
     "parity/visit 0.005 10 strict reh wait 30" "parity/visit 0.005 20 strict reh wait 30" "parity/visit 0.01 10 strict reh wait 30" \
     "parity/visit 0.01 20 strict reh wait 30" "parity/visit 0.02 10 strict reh wait 30" "parity/visit 0.02 20 strict reh wait 30" \
     --csv $out.csv > $out.log 2>&1 &
