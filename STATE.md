@@ -1126,6 +1126,17 @@
     - Model vs humans (not predicted): route gap 0.11-0.27. Humans: W -0.17, S -0.01, M +0.08, 10% change their mind. Models overreact to W (Gemma -0.55, Qwen -0.33; Mistral, Llama ~0), react to S where humans do not (+0.06..+0.28), ignore M (~0); change of mind Qwen 8.6%, Gemma 20%, Llama 26%, Mistral 0.8%.
     - **Time to get out (pre-registered as reported only, direction anticipated): PARITY 42-83 s against 38-39 s for the full model (+11% to +112%; Gemma N1000 83.0 vs 39.2); every other policy within 2.4 s (6%), C-rev within 1%.** Holding agents for the model (W = 30 s) distorts evacuation timing; the paper MUST say so (scope + robustness), and recommend C-rev or a short W where timing matters.
     - **Reading:** rationing errors are smaller than the models' own error against people, so the fidelity target is the binding question, not rationing; the models themselves miss the human effects (Kuligowski caution stands). PARITY's guarantee on choices costs time in an evacuation.
+- **Round 25, crowds of 5000-20000 (2026-12-18 late; the user asked to work through the reviewer weaknesses: fidelity was tested only up to N=5000 while the paper says the scheduler scales to 20000). Pre-registered here and committed before any run.**
+  - **Why:** the scheduler's cost was timed up to 20000 agents, its fidelity only up to 5000 (std, supplement) and 2000 (with revision).
+  - **Already seen:** one exploratory probe, seed 900 (not in this round), Gemma museum N20000 with revision, PARITY and C-rev only: over the cap 0.65% vs 2.75%, drift 18.1 vs 27.5 nats/agent-h, 38 s for the whole run. Earlier (supplement, std, N5000): binding depends on how much of the context space the calls cover, not on the crowd.
+  - **Runs:** `bench/logs/aci/scripts/r25.sh`, outputs `bench/logs/ieee/r25/`. Seeds 300-329, never run. Prefetch + revision only (round 21's flags and policies, C-rev+r included), Qwen and Gemma, museum/airport/station with memory, N 5000/10000/20000: 18 jobs.
+  - **Rules:** `bench/logs/aci/scripts/r25_rules.py`, committed with this entry (dry run on stand-in CSVs). Paired Wilcoxon, Holm within each prediction, p < 0.01. The cap binds where the best policy with revision other than PARITY (C-rev and C-rev+r included) is over it >= 0.05% of agent-time.
+  - **Predictions:**
+    - **K1:** C-rev's mean drift is below the best other baseline with revision (C, C+r, VL, RR) in >= 12 of 18, above in <= 3.
+    - **K2:** the cap binds with revision in >= 4 of 18 settings, including the Gemma museum at all three sizes (at N 1000/2000 with revision, 2 of the 12 matching settings).
+    - **K3:** where it binds, PARITY's time over the cap is below the best other policy with revision in >= half, above in none.
+    - **K4:** where it binds, PARITY's mean drift is below C-rev's in >= half (the probe suggests so in the Gemma museum).
+  - Reported without prediction: PARITY vs C-rev drift and person p99 in all 18; C-rev+r vs C-rev; cache share, PARITY's held time and forced decisions by N.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
