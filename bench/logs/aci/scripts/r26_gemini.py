@@ -25,8 +25,9 @@ from llm import exits, policy  # noqa: E402
 from llm.schedule import Run  # noqa: E402
 
 D = "bench/logs/ieee/r26"
-MODELS = {"gemini-3.5-flash-lite": 5, "gemini-3.6-flash": 4}                        # samples per context and rotation
-PRICE = {"gemini-3.5-flash-lite": (0.30, 2.50), "gemini-3.6-flash": (0.75, 3.75)}   # USD per 1M tokens in, out (Dec 2026)
+MODELS = {"gemini-3.5-flash-lite": 5, "gemini-3.6-flash": 4, "gemma-4-31b-it": 4}  # samples per context and rotation
+PRICE = {"gemini-3.5-flash-lite": (0.30, 2.50), "gemini-3.6-flash": (0.75, 3.75),  # USD per 1M tokens in, out (Dec 2026);
+         "gemma-4-31b-it": (0.0, 0.0)}                                               # Gemma 4: free of charge
 BUDGET_USD = 4.6                                                                     # under the 500 rupees allowed
 SEEDS, N, SECONDS = list(range(240, 270)), 1000, 900
 ANS = re.compile(r"^\W*([A-F])(?![A-Za-z])")                                         # "B", "B)", "**B**", "B." -> B
@@ -145,11 +146,13 @@ def main():
         for key in z.files:
             if key.startswith("reference|") and key.endswith("|ctx"):
                 first |= z[key] > 0
-    out = {}
+    which = sys.argv[1:] or list(MODELS)                                              # a rerun may name its models
+    assert all(m in MODELS for m in which), which
+    out = json.load(open(f"{D}/summary.json")) if os.path.exists(f"{D}/summary.json") else {}
     _, pu, _, _ = crowd(np.full((exits.N_CTX, policy.N_ACT), 1.0 / policy.N_ACT))      # a crowd that answers at random
     out["uniform"] = dict(route_gap=float(np.abs(pu - r22.HP).mean(1).mean()), share=pu.mean(0).tolist())
     print("uniform answers: route gap to humans", round(out["uniform"]["route_gap"], 3), flush=True)
-    for model in MODELS:
+    for model in which:
         need = first
         for it in range(8):
             sample(model, np.flatnonzero(need))
@@ -173,7 +176,7 @@ def main():
                                                                               - r22.HP[[j for j in range(8) if not j & b]].mean())
                                                                     for f, b in (("S", 4), ("W", 2), ("M", 1))},
                                     change=float(r22.HC.mean()))))
-    for model in MODELS:
+    for model in which:
         g, u = out[model]["route_gap"], out["uniform"]["route_gap"]
         print(f"G1 {model}: route gap to humans {g:.3f} >= 0.10: {'HOLDS' if g >= 0.10 else 'FAILS'}")
         print(f"G2 {model}: route gap {g:.3f} below the random-answer crowd's {u:.3f}: {'HOLDS' if g < u else 'FAILS'}")
