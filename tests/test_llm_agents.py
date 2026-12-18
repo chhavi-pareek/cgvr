@@ -599,3 +599,19 @@ def test_adaptive_shares_follow_mandatory_demand_and_are_off_by_default():
         r.step(t)
         assert 0.0 <= r.bind <= 1.0 and 0.0 <= r.rh_now <= 0.2 + 1e-12
     assert r.bind < 0.5                                             # a loose cap leaves little mandatory demand
+
+
+def test_visit_ledger_bounds_each_persons_charge_over_time_and_is_off_by_default():
+    kw = dict(cache=True, fill=True, bound="risk", alpha=0.2, explore=0.5, prune=True, rehearse=0.2, strict=True,
+              spill=True, debit=True, revise=60, rev_aware=True)
+    a = Run(300, "parity", P, LAT, seed=3, **kw).run(200).summary()
+    b = Run(300, "parity", P, LAT, seed=3, visit=None, **kw).run(200).summary()
+    assert {k: repr(v) for k, v in a.items()} == {k: repr(v) for k, v in b.items()}      # repr: nan == nan
+    held = []
+    for rate in (0.001, 1.0):
+        r = Run(300, "parity", P, LAT, seed=3, visit=(rate, 10.0), **kw)     # deeper than E_MAX, or unseen contexts always wait
+        for t in range(200):
+            r.step(t)
+            assert r.V.max() <= 10.0 + 1e-9
+        held.append(r.summary()["stall_per_agent_h"])
+    assert held[0] > held[1]                                                  # a slower drain holds agents longer

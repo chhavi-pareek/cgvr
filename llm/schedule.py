@@ -521,7 +521,7 @@ class Run:
                  cal_at_request=True, aci=None, cache=False, fill=False, aci_mode="cal",
                  spill=False, debit=False, tau=0.5, wtau=None, wdecay=None, value="charge", strict=False, strata=False,
                  oracle=False, serve="fwd", serve_local=False, prefetch=None, ahead_value=False, cal_target=0.0, flat=False,
-                 revise=None, rev_aware=False, count_cap=None, kernel="dense", adapt=None):
+                 revise=None, rev_aware=False, count_cap=None, kernel="dense", adapt=None, visit=None):
         self.ledger = policy != "parity_nocap"
         policy = "parity" if policy == "parity_nocap" else policy
         self.n, self.policy, self.P, self.cap = n, policy, P, cap
@@ -654,6 +654,10 @@ class Run:
         # post hoc (round 16): pay for the guarantee only while it binds. The calibration and rehearsal shares scale with
         # the ledger's smoothed mandatory demand, from adapt (calibration) and 0 (rehearsal) to their full values
         self.adapt, self.bind, self.must_n, self.rh_now = adapt, 1.0, 0, rehearse
+        # post hoc (round 24): a second, per-person ledger that drains visit[0] nats a second, holds at most visit[1] and
+        # never empties at a model decision, so the charge of any interval of a visit stays within depth + rate x length
+        self.vrate, self.vcap = visit if visit else (0.0, np.inf)
+        self.V = np.zeros(n)
         self.far = far_salience
         # cache: a decision at a context the model has answered is drawn from that answer (the
         # reference itself, so it drifts 0 and ends the stretch like a model decision), and no
@@ -717,6 +721,7 @@ class Run:
         if new.size:
             self._person_done(new)
             self._close(new)
+            self.V[new] = 0.0
             self.gen_seen[new] = self.st.gen[new]
 
     def _live(self, agent, ctx, model, start):
@@ -784,6 +789,8 @@ class Run:
         st = self.st
         st.tick(t)
         self._respawned()
+        if self.vrate:
+            np.maximum(self.V - self.vrate, 0.0, out=self.V)
         for agent, c, p, model, rot in self.server.poll(t):
             if model == 1:
                 # the small model's answer: learned for its drift, and a decision if one asked
@@ -939,7 +946,7 @@ class Run:
                 self.stats["look_miss"] += int(miss)
                 if e < E_MAX:
                     self.looks.append((t, miss, lev))
-        held = self.policy == "parity" and self.ledger and self.L[i] + e > self._limit(i, e)
+        held = self.policy == "parity" and self.ledger and (self.L[i] + e > self._limit(i, e) or self.V[i] + e > self.vcap)
         if (self.policy == "cascade" and self.max_wait is not None and self.inflight[i]
                 and self.req_ctx.get(int(i)) == int(c) and self.req_dec.get(int(i), -1) == int(self.ndec[i])
                 and self.req_gen.get(int(i), -1) == int(self.st.gen[i])):
@@ -975,6 +982,7 @@ class Run:
         q = self.sur(c)[0]
         d = float(kl(q, P[c])[0])
         self.L[i] += e
+        self.V[i] += e
         if e < E_MAX:
             self.Ls[i] += e
         if self.risk and e < E_MAX and int(c) not in self.drift.exact:
@@ -1176,7 +1184,7 @@ class Run:
             e = self._charge(cand, xhat)
             # an agent whose ledger cannot take its next surrogate decision is asked for now,
             # even too late to avoid a wait; anyone else only if the reply can arrive in time
-            must = (self.L[cand] + e > self._limit(cand, e)) & self.ledger
+            must = ((self.L[cand] + e > self._limit(cand, e)) | (self.V[cand] + e > self.vcap)) & self.ledger
             self.must_n += int(must.sum())
             if self.risk and self.cal_adapt:
                 self._size_calibration(cand, xhat, must)

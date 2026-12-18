@@ -153,6 +153,10 @@ def main():
                     help="post hoc (round 16, with --risk, --strict and --revise): also run the ledger on C-rev's ranking with "
                          "adaptive shares (calibration from FLOOR, rehearsal from 0, scaled by mandatory demand) at each --adapt-cap")
     ap.add_argument("--adapt-cap", nargs="+", type=float, default=[10.0])
+    ap.add_argument("--visit", nargs="+", type=float, default=None, metavar="RATE",
+                    help="post hoc (round 24, with --risk and --strict): also run PARITY with a per-person visit ledger that "
+                         "drains RATE nats a second and never empties at a model decision, depth --visit-cap")
+    ap.add_argument("--visit-cap", nargs="+", type=float, default=[20.0])
     ap.add_argument("--policies", nargs="+", default=None, help="only these conditions (names as printed)")
     ap.add_argument("--base", default=None, help="the condition every other is compared with, seed by seed (default: the first)")
     ap.add_argument("--granular", type=int, default=1, metavar="K",
@@ -229,13 +233,18 @@ def main():
         for k in a.adapt_cap:
             conds.append((f"parity/adapt {a.adapt:g} cap {k:g}{tag}", dict(full, spill=True, debit=True, strict=True, value="confidence",
                                                                            rev_aware=True, adapt=a.adapt, cap=k)))
+    if a.visit and a.risk and a.strict:
+        for v in a.visit:
+            for vc in a.visit_cap:
+                conds.append((f"parity/visit {v:g} {vc:g} strict{tag}", dict(full, spill=True, debit=True, strict=True,
+                                                                                visit=(v, vc))))
     if a.oracle and a.risk:
         conds.append((f"parity/oracle strict{tag}", dict(full, spill=True, debit=True, strict=True, oracle=True, explore=0.0)))
     if a.oracle:
         conds.append(("cascade/oracle", dict(oracle=True)))
     if a.revise and a.rev_aware:
         for i, (name, kw) in enumerate(conds):
-            if name.startswith(("parity/risk strict", "parity/count")):
+            if name.startswith(("parity/risk strict", "parity/count", "parity/visit")):
                 conds[i] = (name, dict(kw, rev_aware=True if a.rev_aware == "charge" else "ledger"))
         conds.append(("cascade/rev-aware", dict(rev_aware=True)))
         if a.rehearse > 0:  # post hoc (round 20): C-rev with cascade's rehearsal share
