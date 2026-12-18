@@ -11,6 +11,10 @@ For each model, in its own process: (1) throughput of vLLM in bf16 with our prom
 8-2048 distinct museum contexts; (2) the full answer table of the three memory scenarios in bf16, compared with the
 laptop's 4-bit tables (llm/tables). Prompts are rendered exactly as Ollama rendered them on the laptop (one user message,
 Ollama's template and default system prompt); prefix caching is off so that no timing reuses an earlier prompt.
+
+Round 21, in the same runtime afterwards (models already downloaded):
+    !cd cgvr && git pull -q && python bench/logs/aci/scripts/gpu_colab.py freetext   # then download /content/freetext_out.zip
+builds the bf16 answer table of the free-text museum (llm/freetext.py, 165,888 contexts) for each model, prefix caching on.
 """
 import json
 import os
@@ -24,6 +28,20 @@ OUT = "/content/gpu_out" if os.path.isdir("/content") else os.path.join(ROOT, "b
 MODELS = {"qwen2.5:7b": "Qwen/Qwen2.5-7B-Instruct", "mistral:7b": "mistralai/Mistral-7B-Instruct-v0.3",
           "llama3.1:8b": "meta-llama/Llama-3.1-8B-Instruct", "gemma2:9b": "google/gemma-2-9b-it"}
 BATCHES = (8, 32, 128, 512, 2048)
+
+
+def load(model, prefix_caching):
+    """vLLM in bf16. Mistral is loaded in its Hugging Face format: vLLM's default for it, mistral_common, reads "[INST]" in a
+    prompt string as plain text, where Ollama read it as the control token (a first run gave TV 0.59 against the laptop)."""
+    from vllm import LLM
+    kw = dict(tokenizer_mode="hf", config_format="hf", load_format="safetensors") if model.startswith("mistral") else {}
+    llm = LLM(model=MODELS[model], dtype="bfloat16", max_model_len=2048, enable_prefix_caching=prefix_caching,
+              gpu_memory_utilization=0.85, seed=0, **kw)
+    ids = llm.get_tokenizer().encode(render(model, "Hello."))
+    print(model, "prompt tokens", ids[:4], "...", ids[-4:], flush=True)
+    if model.startswith("mistral"):  # BOS, [INST] ... [/INST] as single control tokens, as Ollama sent them
+        assert ids[:2] == [1, 3] and ids[-1] == 4, ids
+    return llm
 
 
 def render(model, text):
@@ -42,11 +60,10 @@ def one(model):
     import numpy as np
     import torch
     import vllm
-    from vllm import LLM, SamplingParams
+    from vllm import SamplingParams
 
     from llm import airport_mem, museum_mem, policy, station_mem
-    llm = LLM(model=MODELS[model], dtype="bfloat16", max_model_len=2048, enable_prefix_caching=False,
-              gpu_memory_utilization=0.85, seed=0)
+    llm = load(model, False)
     sp = SamplingParams(temperature=0, max_tokens=1, logprobs=20)
 
     def dists(outs):
@@ -86,18 +103,56 @@ def one(model):
     json.dump(res, open(os.path.join(OUT, f"{model.replace(':', '_')}.json"), "w"), indent=1)
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
+def freetext(model):
+    """The free-text museum's table in bf16, in chunks saved as they finish (a lost runtime resumes from the last one)."""
+    import numpy as np
+    from vllm import SamplingParams
+
+    from llm import freetext as scn
+    from llm import policy
+    out = os.path.join(FT_OUT, f"{model.replace(':', '_')}_museum_freetext_bf16")
+    llm = load(model, True)
+    sp = SamplingParams(temperature=0, max_tokens=1, logprobs=20)
+    P, mass, k, t0 = np.zeros((scn.N_CTX, policy.N_ACT)), np.zeros(scn.N_CTX), 16384, time.perf_counter()
+    for a in range(0, scn.N_CTX, k):
+        part = f"{out}_{a}.npz"
+        if os.path.exists(part):
+            z = np.load(part); P[a:a + k], mass[a:a + k] = z["P"], z["mass"]; continue
+        outs = llm.generate([render(model, scn.prompt(c)) for c in range(a, min(a + k, scn.N_CTX))], sp, use_tqdm=False)
+        d = [policy.letter_dist(((v.decoded_token, v.logprob) for v in o.outputs[0].logprobs[0].values())) for o in outs]
+        P[a:a + len(d)], mass[a:a + len(d)] = [x[0] for x in d], [x[1] for x in d]
+        np.savez(part, P=P[a:a + len(d)], mass=mass[a:a + len(d)])
+        print(model, f"{a + len(d)}/{scn.N_CTX}", f"{time.perf_counter() - t0:.0f} s", flush=True)
+    np.savez(out + ".npz", P=P, letter_mass=mass, model=model, hf=MODELS[model], seconds=time.perf_counter() - t0,
+             first_prompt=scn.prompt(0), last_prompt=scn.prompt(scn.N_CTX - 1))
+    for a in range(0, scn.N_CTX, k):
+        if os.path.exists(f"{out}_{a}.npz"):
+            os.remove(f"{out}_{a}.npz")
+    print(model, "free-text table done; letter mass min", round(float(mass.min()), 3), flush=True)
+
+
+FT_OUT = OUT.replace("gpu_out", "freetext_out") if os.path.isdir("/content") else os.path.join(ROOT, "bench", "logs", "ieee", "r21", "gpu")
+
+
+def main(ft=False):
+    os.makedirs(FT_OUT if ft else OUT, exist_ok=True)
     for model in MODELS:
-        if os.path.exists(os.path.join(OUT, f"{model.replace(':', '_')}.json")):
+        done = (os.path.join(FT_OUT, f"{model.replace(':', '_')}_museum_freetext_bf16.npz") if ft else
+                os.path.join(OUT, f"{model.replace(':', '_')}.json"))
+        if os.path.exists(done):
             continue
-        r = subprocess.run([sys.executable, os.path.abspath(__file__), model])  # a fresh process frees the GPU
+        r = subprocess.run([sys.executable, os.path.abspath(__file__)] + (["freetext"] if ft else []) + [model])  # a fresh process frees the GPU
         if r.returncode:
             print(f"{model}: failed (exit {r.returncode}); gated models need HF_TOKEN and an accepted licence", flush=True)
     if os.path.isdir("/content"):
-        subprocess.run(["zip", "-qrj", "/content/gpu_out.zip", OUT])
-        print("download /content/gpu_out.zip")
+        z = "/content/freetext_out.zip" if ft else "/content/gpu_out.zip"
+        subprocess.run(["zip", "-qrj", z, FT_OUT if ft else OUT])
+        print("download", z)
 
 
 if __name__ == "__main__":
-    one(sys.argv[1]) if len(sys.argv) > 1 else main()
+    args = sys.argv[1:]
+    if args[:1] == ["freetext"]:
+        freetext(args[1]) if len(args) > 1 else main(ft=True)
+    else:
+        one(args[0]) if args else main()
