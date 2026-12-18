@@ -1050,6 +1050,20 @@
     - Without a prediction, x1: time over the cap against the best standard lower in 6, higher in 0 (Gemma station 0.083% and 0.056% against 0.024% and 0.023%, Holm p 0.057 and 0.092). Mean drift against PARITY with revision lower in 18, higher in 0.
     - Without a prediction, x0.5: against the best other baseline with revision lower in 7, **higher in 2** (Gemma museum 55.7 against 34.2, Mistral museum 27.3 against 17.2, both C+r). Against PARITY lower in 7, **higher in 3** (Gemma, Mistral and Llama museums: x1.82, x1.69, x1.10). The same three, at nearly the same ratios, on seeds 0-29 (round 12) and 120-149 (round 16). So C-rev is the scheduler for the mean only while the model is not scarce; the earlier paper text did not say this.
     - Model calls: C-rev within 5% of the best standard baseline's except the Gemma museum, +8 to +11% at x1.
+- **Round 20 (2026-12-18 ~11:00; the user approved addressing reviewer weaknesses). Pre-registered here and committed before any run.**
+  - **Why:** round 19 found that at x0.5 PARITY has lower mean drift than C-rev in three museums, and cascade with rehearsal beats C-rev in two of them; the paper attributes this to rehearsal, which C-rev lacks (plain cascade with revision 75.2/47.8 against cascade with rehearsal 34.2/17.2, Gemma/Mistral museum x0.5, seeds 150-179). A reviewer will ask for C-rev with rehearsal.
+  - **Change:** `bench/llm_agents.py` adds the condition `cascade/rev-aware reh 0.2` (C-rev with cascade's rehearsal share rho = 0.2) whenever revision, rev-aware pricing and rehearsal are on; job scripts name their policies, so no earlier run changes. Check: seed 150 of the Qwen museum N1000 rerun with the new code reproduces PARITY, C+r and C-rev of round 19 in every field (`bench/logs/ieee/r20/check/`).
+  - **Already seen:** one smoke run of the new policy (seed 150, Qwen museum N1000: drift 2.98, over cap 0.040%). Round 19's C+r against C with revision, as a proxy for what rehearsal does: x0.5 lower in 10 of 12, higher in none; x1 lower in 10 of 24, higher in 4.
+  - **Runs:** `bench/logs/aci/scripts/r20.sh`, outputs `bench/logs/ieee/r20/`. Seeds 180-209, never run. Prefetch + revision only: PARITY, C+r, C-rev and C-rev with rehearsal (CR). 24 settings at x1, then 12 pairs at x0.5, N2000. Round 19 flags otherwise.
+  - **Rules:** `bench/logs/aci/scripts/r20_rules.py`, committed with this entry. Paired Wilcoxon, Holm within each prediction, p < 0.01.
+  - **Predictions:**
+    - **R1 (x0.5):** CR's mean drift below C-rev's in >= 8 of 12 pairs, above in none.
+    - **R2 (x0.5):** the same in both the Gemma and the Mistral museum.
+    - **R3 (x0.5):** CR's mean drift significantly above PARITY's in none of the 12 pairs (C-rev was above in 3).
+    - **R4 (x1):** CR's mean drift significantly above C-rev's in at most 6 of 24 settings (rehearsal costs budget where the model keeps up).
+    - **R5 (x1):** CR's mean drift below PARITY's in >= 16 of 24, above in none.
+    - **R6 (x1):** in the Gemma museum PARITY keeps agents over the cap less than CR at both N (the ledger is still needed for the tail).
+  - **Adoption rule (fixed now):** if R1, R3, R4 and R5 all hold, the paper recommends CR in place of C-rev as the scheduler for the mean; otherwise it keeps C-rev and reports CR as a tested variant. Reported without prediction: time over the cap, crowd TV and person p99 against C-rev; drift against C+r.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in

@@ -236,6 +236,8 @@ def main():
             if name.startswith(("parity/risk strict", "parity/count")):
                 conds[i] = (name, dict(kw, rev_aware=True if a.rev_aware == "charge" else "ledger"))
         conds.append(("cascade/rev-aware", dict(rev_aware=True)))
+        if a.rehearse > 0:  # post hoc (round 20): C-rev with cascade's rehearsal share
+            conds.append((f"cascade/rev-aware reh {a.rehearse:g}", dict(rev_aware=True, rehearse=a.rehearse)))
     if a.cascade_hold and a.max_wait:
         conds.append((f"cascade/wait {a.max_wait[0]:g}", dict(max_wait=a.max_wait[0])))
     if a.policies:
