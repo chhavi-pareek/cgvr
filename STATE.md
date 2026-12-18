@@ -1147,6 +1147,13 @@
     - **K2:** the cap binds with revision in >= 4 of 18 settings, including the Gemma museum at all three sizes (at N 1000/2000 with revision, 2 of the 12 matching settings).
     - **K3:** where it binds, PARITY's time over the cap is below the best other policy with revision in >= half, above in none.
     - **K4:** where it binds, PARITY's mean drift is below C-rev's in >= half (the probe suggests so in the Gemma museum).
+  - **Results (2026-12-18 20:38, all 18 settings x 30 seeds, `bench/logs/ieee/r25/summary.txt`): K1 HOLDS, K2 HOLDS, K3 FAILS, K4 FAILS (2 of 4).**
+    - K1: C-rev's drift below the best other with revision in 12 of 18, above in 3 (the Gemma museum, all sizes; there C-rev+r and cascade/reh do better); median ratio 0.80.
+    - K2: the cap binds in 7 (Gemma museum x3, Gemma airport x3, Qwen museum N20000).
+    - K3: PARITY's over-cap below the best other with revision in 2 of 7 (Gemma museum N10000, N20000 vs C-rev+r: 0.32 vs 0.44%, 0.37 vs 0.48%), above in none; Gemma museum N5000 0.29 vs 0.35% (Holm p 0.058); Gemma airport PARITY 0.08-0.15% vs C-rev 0.06-0.10% (ns). PARITY vs C-rev in the Gemma museum: 0.29-0.37% vs 1.90-2.28%.
+    - K4: PARITY's drift below C-rev's in 3 of 7 (Gemma museum: 16.6-17.1 vs 22.8-24.5), above in 4 (Gemma airport x3, Qwen museum N20000).
+    - Reported: PARITY vs C-rev drift lower 3 / higher 12 of 18 (median ratio 1.30); person p99 lower 3 (Gemma museum) / higher 15; C-rev+r vs C-rev lower 3 (Gemma museum, 13.8-15.3 vs 22.8-24.5) / higher 11; PARITY held 4.9-68 s/agent-h, forced 0.1-2.1; cached share C-rev 0.59-0.95, steady with N. Drift grows slowly with N (C-rev Qwen museum 4.64 -> 5.15 from 5000 to 20000).
+    - Reading: the earlier picture holds at 20000 agents. C-rev has the mean almost everywhere; PARITY's tail lead survives where the model is scarcest (the Gemma museum) but not in the Gemma airport, where its holds turn into forced decisions (2 per agent-hour).
   - Reported without prediction: PARITY vs C-rev drift and person p99 in all 18; C-rev+r vs C-rev; cache share, PARITY's held time and forced decisions by N.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent

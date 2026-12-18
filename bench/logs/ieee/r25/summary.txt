@@ -1,0 +1,113 @@
+18 of 18 settings
+K1 drift, C-rev vs best other baseline with revision: lower in 12, higher in 3 of 18; median ratio 0.80 (0.47-1.25): HOLDS  higher: [('museum_mem', 'gemma2', 5000), ('museum_mem', 'gemma2', 10000), ('museum_mem', 'gemma2', 20000)]
+    museum  qwen2.5  N5000     4.6377 vs cascade/reh 0.2    9.2121  Holm p 3.4e-08
+    museum  qwen2.5  N10000    4.8042 vs cascade/reh 0.2   10.2950  Holm p 3.4e-08
+    museum  qwen2.5  N20000    5.1506 vs round_robin       10.8222  Holm p 3.4e-08
+    museum  gemma2   N5000    22.8235 vs cascade/reh 0.2   18.3239  Holm p 3.4e-08
+    museum  gemma2   N10000   23.8919 vs cascade/reh 0.2   19.1685  Holm p 3.4e-08
+    museum  gemma2   N20000   24.5450 vs cascade/reh 0.2   19.7288  Holm p 3.4e-08
+    airport qwen2.5  N5000     1.9919 vs cascade/reh 0.2    2.7866  Holm p 3.4e-08
+    airport qwen2.5  N10000    2.2049 vs cascade/reh 0.2    3.0944  Holm p 3.4e-08
+    airport qwen2.5  N20000    2.4102 vs cascade/reh 0.2    3.4195  Holm p 3.4e-08
+    airport gemma2   N5000     3.3471 vs cascade/reh 0.2    4.1408  Holm p 3.4e-08
+    airport gemma2   N10000    3.4602 vs cascade/reh 0.2    4.3041  Holm p 3.4e-08
+    airport gemma2   N20000    3.6537 vs cascade/reh 0.2    4.6018  Holm p 3.4e-08
+    station qwen2.5  N5000     0.9756 vs round_robin        1.2565  Holm p 5.2e-08
+    station qwen2.5  N10000    1.0697 vs round_robin        1.3207  Holm p 3.4e-08
+    station qwen2.5  N20000    1.0467 vs round_robin        1.3158  Holm p 4.7e-08
+    station gemma2   N5000     2.1199 vs round_robin        2.2466  Holm p 0.12
+    station gemma2   N10000    2.2641 vs round_robin        2.3186  Holm p 0.58
+    station gemma2   N20000    2.0588 vs round_robin        2.2267  Holm p 0.016
+K2: the cap binds with revision in 7 of 18, every Gemma museum True: HOLDS  [('museum_mem', 'qwen2.5', 20000), ('museum_mem', 'gemma2', 5000), ('museum_mem', 'gemma2', 10000), ('museum_mem', 'gemma2', 20000), ('airport_mem', 'gemma2', 5000), ('airport_mem', 'gemma2', 10000), ('airport_mem', 'gemma2', 20000)]
+K3 time over the cap where it binds, PARITY vs best other with revision: lower in 2, higher in 0 of 7; median ratio 1.15 (0.73-1.59): FAILS
+    museum  qwen2.5  N20000    0.0006 vs cascade/rev-aware   0.0006  Holm p 0.7
+    museum  gemma2   N5000     0.0029 vs cascade/rev-aware reh 0.2   0.0035  Holm p 0.058
+    museum  gemma2   N10000    0.0032 vs cascade/rev-aware reh 0.2   0.0044  Holm p 0.00038
+    museum  gemma2   N20000    0.0037 vs cascade/rev-aware reh 0.2   0.0048  Holm p 1.4e-05
+    airport gemma2   N5000     0.0009 vs cascade/rev-aware   0.0006  Holm p 0.057
+    airport gemma2   N10000    0.0008 vs cascade/rev-aware   0.0007  Holm p 0.7
+    airport gemma2   N20000    0.0015 vs cascade/rev-aware   0.0010  Holm p 0.093
+K4 drift where the cap binds, PARITY vs C-rev: lower in 3, higher in 4 of 7; median ratio 1.31 (0.70-2.11): FAILS  higher: [('museum_mem', 'qwen2.5', 20000), ('airport_mem', 'gemma2', 5000), ('airport_mem', 'gemma2', 10000), ('airport_mem', 'gemma2', 20000)]
+    museum  qwen2.5  N20000   10.8466 vs C-rev              5.1506  Holm p 1.3e-08
+    museum  gemma2   N5000    16.5995 vs C-rev             22.8235  Holm p 1.3e-08
+    museum  gemma2   N10000   16.9284 vs C-rev             23.8919  Holm p 1.3e-08
+    museum  gemma2   N20000   17.1186 vs C-rev             24.5450  Holm p 1.3e-08
+    airport gemma2   N5000     4.6229 vs C-rev              3.3471  Holm p 1.3e-08
+    airport gemma2   N10000    4.6112 vs C-rev              3.4602  Holm p 1.3e-08
+    airport gemma2   N20000    4.8046 vs C-rev              3.6537  Holm p 1.3e-08
+-- reported without prediction
+--  drift, PARITY vs C-rev, every setting: lower in 3, higher in 12 of 18; median ratio 1.30 (0.70-2.21): reported only  higher: [('museum_mem', 'qwen2.5', 5000), ('museum_mem', 'qwen2.5', 10000), ('museum_mem', 'qwen2.5', 20000), ('airport_mem', 'qwen2.5', 5000), ('airport_mem', 'qwen2.5', 10000), ('airport_mem', 'qwen2.5', 20000), ('airport_mem', 'gemma2', 5000), ('airport_mem', 'gemma2', 10000), ('airport_mem', 'gemma2', 20000), ('station_mem', 'qwen2.5', 5000), ('station_mem', 'qwen2.5', 10000), ('station_mem', 'qwen2.5', 20000)]
+    museum  qwen2.5  N5000     9.8825 vs C-rev              4.6377  Holm p 3.4e-08
+    museum  qwen2.5  N10000   10.6178 vs C-rev              4.8042  Holm p 3.4e-08
+    museum  qwen2.5  N20000   10.8466 vs C-rev              5.1506  Holm p 3.4e-08
+    museum  gemma2   N5000    16.5995 vs C-rev             22.8235  Holm p 3.4e-08
+    museum  gemma2   N10000   16.9284 vs C-rev             23.8919  Holm p 3.4e-08
+    museum  gemma2   N20000   17.1186 vs C-rev             24.5450  Holm p 3.4e-08
+    airport qwen2.5  N5000     3.6231 vs C-rev              1.9919  Holm p 3.4e-08
+    airport qwen2.5  N10000    3.8209 vs C-rev              2.2049  Holm p 3.4e-08
+    airport qwen2.5  N20000    4.0052 vs C-rev              2.4102  Holm p 3.4e-08
+    airport gemma2   N5000     4.6229 vs C-rev              3.3471  Holm p 3.4e-08
+    airport gemma2   N10000    4.6112 vs C-rev              3.4602  Holm p 3.4e-08
+    airport gemma2   N20000    4.8046 vs C-rev              3.6537  Holm p 3.4e-08
+    station qwen2.5  N5000     1.2521 vs C-rev              0.9756  Holm p 2.3e-07
+    station qwen2.5  N10000    1.3169 vs C-rev              1.0697  Holm p 2.3e-07
+    station qwen2.5  N20000    1.3282 vs C-rev              1.0467  Holm p 5.6e-08
+    station gemma2   N5000     2.2277 vs C-rev              2.1199  Holm p 0.19
+    station gemma2   N10000    2.2675 vs C-rev              2.2641  Holm p 0.97
+    station gemma2   N20000    2.1689 vs C-rev              2.0588  Holm p 0.19
+--  person p99, PARITY vs C-rev: lower in 3, higher in 15 of 18; median ratio 1.28 (0.88-1.47): reported only  higher: [('museum_mem', 'qwen2.5', 5000), ('museum_mem', 'qwen2.5', 10000), ('museum_mem', 'qwen2.5', 20000), ('airport_mem', 'qwen2.5', 5000), ('airport_mem', 'qwen2.5', 10000), ('airport_mem', 'qwen2.5', 20000), ('airport_mem', 'gemma2', 5000), ('airport_mem', 'gemma2', 10000), ('airport_mem', 'gemma2', 20000), ('station_mem', 'qwen2.5', 5000), ('station_mem', 'qwen2.5', 10000), ('station_mem', 'qwen2.5', 20000), ('station_mem', 'gemma2', 5000), ('station_mem', 'gemma2', 10000), ('station_mem', 'gemma2', 20000)]
+    museum  qwen2.5  N5000   174.2371 vs C-rev            118.2702  Holm p 3.4e-08
+    museum  qwen2.5  N10000  176.2202 vs C-rev            122.4136  Holm p 3.4e-08
+    museum  qwen2.5  N20000  178.4648 vs C-rev            127.4620  Holm p 3.4e-08
+    museum  gemma2   N5000   109.2730 vs C-rev            118.8433  Holm p 0.00051
+    museum  gemma2   N10000  109.2043 vs C-rev            120.3241  Holm p 0.0001
+    museum  gemma2   N20000  109.6883 vs C-rev            125.0656  Holm p 4.5e-08
+    airport qwen2.5  N5000    67.8996 vs C-rev             46.8755  Holm p 3.4e-08
+    airport qwen2.5  N10000   69.1220 vs C-rev             47.3410  Holm p 3.7e-08
+    airport qwen2.5  N20000   61.8982 vs C-rev             46.4973  Holm p 3.7e-08
+    airport gemma2   N5000    62.7518 vs C-rev             54.1302  Holm p 9.5e-05
+    airport gemma2   N10000   58.9730 vs C-rev             53.9834  Holm p 0.0015
+    airport gemma2   N20000   57.4839 vs C-rev             51.0608  Holm p 7e-05
+    station qwen2.5  N5000    20.7929 vs C-rev             17.5377  Holm p 3.4e-08
+    station qwen2.5  N10000   21.8155 vs C-rev             17.7358  Holm p 3.4e-08
+    station qwen2.5  N20000   21.6105 vs C-rev             17.6369  Holm p 3.4e-08
+    station gemma2   N5000    25.2496 vs C-rev             17.5460  Holm p 1.1e-07
+    station gemma2   N10000   25.4605 vs C-rev             18.0998  Holm p 3.4e-08
+    station gemma2   N20000   25.7978 vs C-rev             17.6389  Holm p 6.5e-08
+--  drift, C-rev with rehearsal vs C-rev: lower in 3, higher in 11 of 18; median ratio 1.08 (0.61-1.19): reported only  higher: [('museum_mem', 'qwen2.5', 5000), ('museum_mem', 'qwen2.5', 10000), ('museum_mem', 'qwen2.5', 20000), ('airport_mem', 'qwen2.5', 5000), ('airport_mem', 'qwen2.5', 10000), ('airport_mem', 'qwen2.5', 20000), ('airport_mem', 'gemma2', 5000), ('airport_mem', 'gemma2', 10000), ('airport_mem', 'gemma2', 20000), ('station_mem', 'qwen2.5', 5000), ('station_mem', 'qwen2.5', 20000)]
+    museum  qwen2.5  N5000     5.2767 vs C-rev              4.6377  Holm p 0.00055
+    museum  qwen2.5  N10000    5.7224 vs C-rev              4.8042  Holm p 1.7e-07
+    museum  qwen2.5  N20000    5.6987 vs C-rev              5.1506  Holm p 3.1e-06
+    museum  gemma2   N5000    13.8147 vs C-rev             22.8235  Holm p 3.4e-08
+    museum  gemma2   N10000   14.5878 vs C-rev             23.8919  Holm p 3.4e-08
+    museum  gemma2   N20000   15.2645 vs C-rev             24.5450  Holm p 3.4e-08
+    airport qwen2.5  N5000     2.2882 vs C-rev              1.9919  Holm p 3.4e-08
+    airport qwen2.5  N10000    2.5476 vs C-rev              2.2049  Holm p 3.4e-08
+    airport qwen2.5  N20000    2.7491 vs C-rev              2.4102  Holm p 3.4e-08
+    airport gemma2   N5000     3.6024 vs C-rev              3.3471  Holm p 3.4e-08
+    airport gemma2   N10000    3.7631 vs C-rev              3.4602  Holm p 3.4e-08
+    airport gemma2   N20000    3.9902 vs C-rev              3.6537  Holm p 3.4e-08
+    station qwen2.5  N5000     1.0508 vs C-rev              0.9756  Holm p 0.0013
+    station qwen2.5  N10000    1.1268 vs C-rev              1.0697  Holm p 0.035
+    station qwen2.5  N20000    1.0918 vs C-rev              1.0467  Holm p 0.0067
+    station gemma2   N5000     2.0046 vs C-rev              2.1199  Holm p 0.1
+    station gemma2   N10000    2.0926 vs C-rev              2.2641  Holm p 0.059
+    station gemma2   N20000    1.9799 vs C-rev              2.0588  Holm p 0.33
+    museum  qwen2.5  N5000  cached C-rev 0.650  over cap: PARITY 0.045% C-rev 0.030%  PARITY held 12.1 s/agent-h, forced 0.22
+    museum  qwen2.5  N10000 cached C-rev 0.649  over cap: PARITY 0.056% C-rev 0.049%  PARITY held 14.5 s/agent-h, forced 0.29
+    museum  qwen2.5  N20000 cached C-rev 0.648  over cap: PARITY 0.065% C-rev 0.056%  PARITY held 16.5 s/agent-h, forced 0.34
+    museum  gemma2   N5000  cached C-rev 0.586  over cap: PARITY 0.286% C-rev 1.899%  PARITY held 24.0 s/agent-h, forced 0.62
+    museum  gemma2   N10000 cached C-rev 0.591  over cap: PARITY 0.318% C-rev 2.117%  PARITY held 25.1 s/agent-h, forced 0.67
+    museum  gemma2   N20000 cached C-rev 0.594  over cap: PARITY 0.372% C-rev 2.275%  PARITY held 22.8 s/agent-h, forced 0.62
+    airport qwen2.5  N5000  cached C-rev 0.797  over cap: PARITY 0.046% C-rev 0.022%  PARITY held 21.3 s/agent-h, forced 0.56
+    airport qwen2.5  N10000 cached C-rev 0.791  over cap: PARITY 0.061% C-rev 0.035%  PARITY held 26.7 s/agent-h, forced 0.74
+    airport qwen2.5  N20000 cached C-rev 0.789  over cap: PARITY 0.074% C-rev 0.049%  PARITY held 28.7 s/agent-h, forced 0.81
+    airport gemma2   N5000  cached C-rev 0.723  over cap: PARITY 0.091% C-rev 0.057%  PARITY held 59.8 s/agent-h, forced 1.76
+    airport gemma2   N10000 cached C-rev 0.717  over cap: PARITY 0.085% C-rev 0.073%  PARITY held 66.2 s/agent-h, forced 1.98
+    airport gemma2   N20000 cached C-rev 0.715  over cap: PARITY 0.151% C-rev 0.100%  PARITY held 68.4 s/agent-h, forced 2.07
+    station qwen2.5  N5000  cached C-rev 0.947  over cap: PARITY 0.001% C-rev 0.003%  PARITY held 4.9 s/agent-h, forced 0.11
+    station qwen2.5  N10000 cached C-rev 0.947  over cap: PARITY 0.001% C-rev 0.003%  PARITY held 5.4 s/agent-h, forced 0.13
+    station qwen2.5  N20000 cached C-rev 0.948  over cap: PARITY 0.001% C-rev 0.003%  PARITY held 5.9 s/agent-h, forced 0.14
+    station gemma2   N5000  cached C-rev 0.883  over cap: PARITY 0.010% C-rev 0.053%  PARITY held 11.1 s/agent-h, forced 0.30
+    station gemma2   N10000 cached C-rev 0.885  over cap: PARITY 0.007% C-rev 0.060%  PARITY held 12.3 s/agent-h, forced 0.34
+    station gemma2   N20000 cached C-rev 0.888  over cap: PARITY 0.009% C-rev 0.055%  PARITY held 14.8 s/agent-h, forced 0.42
