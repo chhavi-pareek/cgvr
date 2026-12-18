@@ -1,0 +1,111 @@
+runs: 8 of 8 settings; humans: P(shortest) [0.5   0.526 0.25  0.345 0.397 0.517 0.288 0.383], P(change) [0.052 0.053 0.196 0.086 0.138 0.052 0.119 0.117]
+E1 route error of PARITY vs the full model's route gap to humans: lower in 8, higher in 0 of 8: HOLDS
+    qwen2.5  N200      0.0975 vs model vs humans    0.1149  Holm p 5e-05
+    qwen2.5  N1000     0.0921 vs model vs humans    0.1138  Holm p 3.3e-07
+    gemma2   N200      0.0976 vs model vs humans    0.2657  Holm p 1.5e-08
+    gemma2   N1000     0.0992 vs model vs humans    0.2655  Holm p 1.5e-08
+    llama3.1 N200      0.0568 vs model vs humans    0.1666  Holm p 1.5e-08
+    llama3.1 N1000     0.0486 vs model vs humans    0.1639  Holm p 1.5e-08
+    mistral  N200      0.0384 vs model vs humans    0.1170  Holm p 1.5e-08
+    mistral  N1000     0.0314 vs model vs humans    0.1151  Holm p 1.5e-08
+E1 route error of C-rev vs the full model's route gap to humans: lower in 8, higher in 0 of 8: HOLDS
+    qwen2.5  N200      0.0675 vs model vs humans    0.1149  Holm p 1.5e-08
+    qwen2.5  N1000     0.0553 vs model vs humans    0.1138  Holm p 1.5e-08
+    gemma2   N200      0.0610 vs model vs humans    0.2657  Holm p 1.5e-08
+    gemma2   N1000     0.0668 vs model vs humans    0.2655  Holm p 1.5e-08
+    llama3.1 N200      0.0538 vs model vs humans    0.1666  Holm p 1.5e-08
+    llama3.1 N1000     0.0487 vs model vs humans    0.1639  Holm p 1.5e-08
+    mistral  N200      0.0373 vs model vs humans    0.1170  Holm p 1.5e-08
+    mistral  N1000     0.0325 vs model vs humans    0.1151  Holm p 1.5e-08
+E2 PARITY: route gap to humans minus the full model's <= 0.05 in 8 of 8: HOLDS  qwen2.5 N200 +0.028, qwen2.5 N1000 +0.026, gemma2 N200 -0.087, gemma2 N1000 -0.090, llama3.1 N200 -0.026, llama3.1 N1000 -0.022, mistral N200 +0.002, mistral N1000 +0.007
+E2 C-rev: route gap to humans minus the full model's <= 0.05 in 8 of 8: HOLDS  qwen2.5 N200 +0.021, qwen2.5 N1000 +0.021, gemma2 N200 -0.058, gemma2 N1000 -0.064, llama3.1 N200 -0.009, llama3.1 N1000 -0.009, mistral N200 +0.004, mistral N1000 +0.010
+E3 route error, C-rev vs best standard: lower in 0, higher in 2 of 8: FAILS  higher: [('exits', 'gemma2', 1000), ('exits', 'mistral', 1000)]
+    qwen2.5  N200      0.0675 vs cascade/reh 0.2    0.0549  Holm p 0.032
+    qwen2.5  N1000     0.0553 vs view_lod           0.0537  Holm p 1
+    gemma2   N200      0.0610 vs view_lod           0.0508  Holm p 0.044
+    gemma2   N1000     0.0668 vs view_lod           0.0399  Holm p 1e-07
+    llama3.1 N200      0.0538 vs view_lod           0.0515  Holm p 1
+    llama3.1 N1000     0.0487 vs round_robin        0.0478  Holm p 1
+    mistral  N200      0.0373 vs view_lod           0.0326  Holm p 0.058
+    mistral  N1000     0.0325 vs view_lod           0.0276  Holm p 0.0094
+E4 drift, C-rev vs best standard: lower in 4, higher in 0 of 8: FAILS
+    qwen2.5  N200    199.1679 vs cascade          233.2576  Holm p 0.00038
+    qwen2.5  N1000   232.4274 vs round_robin      248.0232  Holm p 0.016
+    gemma2   N200    161.0982 vs round_robin      185.0023  Holm p 1.5e-08
+    gemma2   N1000   172.8435 vs round_robin      191.0826  Holm p 5.8e-06
+    llama3.1 N200     15.2089 vs round_robin       15.8267  Holm p 0.0025
+    llama3.1 N1000    16.0874 vs round_robin       16.1932  Holm p 0.21
+    mistral  N200     98.2103 vs round_robin      103.2987  Holm p 0.2
+    mistral  N1000   108.7767 vs round_robin      104.5070  Holm p 0.19
+E5: the cap binds in 6 of 8
+E5 time over the cap, PARITY vs best other with revision: lower in 5, higher in 0 of 6: HOLDS
+    qwen2.5  N200      0.0060 vs cascade/rev-aware   0.0074  Holm p 0.1
+    qwen2.5  N1000     0.0074 vs cascade/rev-aware   0.0105  Holm p 0.00069
+    gemma2   N200      0.0006 vs cascade/rev-aware   0.0090  Holm p 1.1e-08
+    gemma2   N1000     0.0020 vs cascade/rev-aware   0.0119  Holm p 1.1e-08
+    mistral  N200      0.0002 vs cascade/rev-aware   0.0053  Holm p 1.1e-08
+    mistral  N1000     0.0003 vs cascade/rev-aware   0.0062  Holm p 1.1e-08
+-- reported without prediction: the full model against humans (mean over seeds, conditions 0-7 = control, M, W, W+M, S, S+M, S+W, S+W+M)
+    humans  P(short) 0.50 0.53 0.25 0.34 0.40 0.52 0.29 0.38  effects {'S': np.float64(-0.009), 'W': np.float64(-0.168), 'M': np.float64(0.084)}  P(change) 0.101
+    qwen2.5  N200   P(short) 0.57 0.56 0.25 0.27 0.75 0.75 0.40 0.38  effects {'S': np.float64(0.159), 'W': np.float64(-0.334), 'M': np.float64(-0.006)}  P(change) 0.086  route gap 0.115, change gap 0.051
+    qwen2.5  N1000  P(short) 0.57 0.57 0.26 0.27 0.76 0.75 0.41 0.38  effects {'S': np.float64(0.156), 'W': np.float64(-0.333), 'M': np.float64(-0.007)}  P(change) 0.087  route gap 0.114, change gap 0.049
+    gemma2   N200   P(short) 0.37 0.36 0.02 0.01 0.82 0.87 0.13 0.06  effects {'S': np.float64(0.278), 'W': np.float64(-0.553), 'M': np.float64(-0.009)}  P(change) 0.200  route gap 0.266, change gap 0.116
+    gemma2   N1000  P(short) 0.37 0.36 0.02 0.01 0.82 0.87 0.13 0.05  effects {'S': np.float64(0.278), 'W': np.float64(-0.553), 'M': np.float64(-0.011)}  P(change) 0.200  route gap 0.265, change gap 0.116
+    llama3.1 N200   P(short) 0.48 0.47 0.49 0.53 0.66 0.69 0.55 0.52  effects {'S': np.float64(0.111), 'W': np.float64(-0.055), 'M': np.float64(0.005)}  P(change) 0.264  route gap 0.167, change gap 0.162
+    llama3.1 N1000  P(short) 0.49 0.48 0.49 0.53 0.66 0.69 0.54 0.52  effects {'S': np.float64(0.109), 'W': np.float64(-0.059), 'M': np.float64(0.008)}  P(change) 0.264  route gap 0.164, change gap 0.162
+    mistral  N200   P(short) 0.50 0.49 0.48 0.44 0.51 0.53 0.52 0.58  effects {'S': np.float64(0.06), 'W': np.float64(-0.003), 'M': np.float64(0.004)}  P(change) 0.008  route gap 0.117, change gap 0.093
+    mistral  N1000  P(short) 0.50 0.49 0.48 0.44 0.51 0.53 0.52 0.58  effects {'S': np.float64(0.057), 'W': np.float64(-0.004), 'M': np.float64(0.004)}  P(change) 0.009  route gap 0.115, change gap 0.092
+--  change-of-mind error of parity/risk strict reh wait 30 vs the full model's change gap to humans: lower in 4, higher in 2 of 8: reported only  higher: [('exits', 'qwen2.5', 200), ('exits', 'qwen2.5', 1000)]
+    qwen2.5  N200      0.0793 vs model vs humans    0.0506  Holm p 1.7e-08
+    qwen2.5  N1000     0.0734 vs model vs humans    0.0494  Holm p 1.5e-08
+    gemma2   N200      0.1284 vs model vs humans    0.1161  Holm p 0.023
+    gemma2   N1000     0.1147 vs model vs humans    0.1163  Holm p 0.61
+    llama3.1 N200      0.0501 vs model vs humans    0.1620  Holm p 1.5e-08
+    llama3.1 N1000     0.0424 vs model vs humans    0.1624  Holm p 1.5e-08
+    mistral  N200      0.0186 vs model vs humans    0.0931  Holm p 1.5e-08
+    mistral  N1000     0.0172 vs model vs humans    0.0924  Holm p 1.5e-08
+--  change-of-mind error of cascade/rev-aware vs the full model's change gap to humans: lower in 6, higher in 0 of 8: reported only
+    qwen2.5  N200      0.0539 vs model vs humans    0.0506  Holm p 0.64
+    qwen2.5  N1000     0.0526 vs model vs humans    0.0494  Holm p 0.4
+    gemma2   N200      0.0629 vs model vs humans    0.1161  Holm p 1.5e-08
+    gemma2   N1000     0.0898 vs model vs humans    0.1163  Holm p 1.5e-08
+    llama3.1 N200      0.0473 vs model vs humans    0.1620  Holm p 1.5e-08
+    llama3.1 N1000     0.0433 vs model vs humans    0.1624  Holm p 1.5e-08
+    mistral  N200      0.0169 vs model vs humans    0.0931  Holm p 1.5e-08
+    mistral  N1000     0.0182 vs model vs humans    0.0924  Holm p 1.5e-08
+--  change-of-mind error of cascade/rev-aware reh 0.2 vs the full model's change gap to humans: lower in 6, higher in 2 of 8: reported only  higher: [('exits', 'qwen2.5', 200), ('exits', 'qwen2.5', 1000)]
+    qwen2.5  N200      0.0610 vs model vs humans    0.0506  Holm p 0.00031
+    qwen2.5  N1000     0.0595 vs model vs humans    0.0494  Holm p 2.4e-05
+    gemma2   N200      0.0937 vs model vs humans    0.1161  Holm p 4.2e-05
+    gemma2   N1000     0.1047 vs model vs humans    0.1163  Holm p 0.00025
+    llama3.1 N200      0.0492 vs model vs humans    0.1620  Holm p 1.5e-08
+    llama3.1 N1000     0.0419 vs model vs humans    0.1624  Holm p 1.5e-08
+    mistral  N200      0.0177 vs model vs humans    0.0931  Holm p 1.5e-08
+    mistral  N1000     0.0204 vs model vs humans    0.0924  Holm p 1.5e-08
+--  change-of-mind error of cascade/reh 0.2 vs the full model's change gap to humans: lower in 6, higher in 2 of 8: reported only  higher: [('exits', 'qwen2.5', 200), ('exits', 'qwen2.5', 1000)]
+    qwen2.5  N200      0.0605 vs model vs humans    0.0506  Holm p 0.0013
+    qwen2.5  N1000     0.0618 vs model vs humans    0.0494  Holm p 2.8e-05
+    gemma2   N200      0.0643 vs model vs humans    0.1161  Holm p 3.9e-08
+    gemma2   N1000     0.0681 vs model vs humans    0.1163  Holm p 1.5e-08
+    llama3.1 N200      0.0452 vs model vs humans    0.1620  Holm p 1.5e-08
+    llama3.1 N1000     0.0396 vs model vs humans    0.1624  Holm p 1.5e-08
+    mistral  N200      0.0168 vs model vs humans    0.0931  Holm p 1.5e-08
+    mistral  N1000     0.0215 vs model vs humans    0.0924  Holm p 1.5e-08
+--  route error, PARITY vs C-rev: lower in 0, higher in 4 of 8: reported only  higher: [('exits', 'qwen2.5', 200), ('exits', 'qwen2.5', 1000), ('exits', 'gemma2', 200), ('exits', 'gemma2', 1000)]
+    qwen2.5  N200      0.0975 vs C-rev              0.0675  Holm p 2.6e-05
+    qwen2.5  N1000     0.0921 vs C-rev              0.0553  Holm p 1.9e-06
+    gemma2   N200      0.0976 vs C-rev              0.0610  Holm p 7.5e-08
+    gemma2   N1000     0.0992 vs C-rev              0.0668  Holm p 1.3e-07
+    llama3.1 N200      0.0568 vs C-rev              0.0538  Holm p 0.63
+    llama3.1 N1000     0.0486 vs C-rev              0.0487  Holm p 1
+    mistral  N200      0.0384 vs C-rev              0.0373  Holm p 1
+    mistral  N1000     0.0314 vs C-rev              0.0325  Holm p 1
+--  time to get out, PARITY vs the full model: lower in 0, higher in 8 of 8: reported only  higher: [('exits', 'qwen2.5', 200), ('exits', 'qwen2.5', 1000), ('exits', 'gemma2', 200), ('exits', 'gemma2', 1000), ('exits', 'llama3.1', 200), ('exits', 'llama3.1', 1000), ('exits', 'mistral', 200), ('exits', 'mistral', 1000)]
+    qwen2.5  N200     51.7837 vs reference         37.9222  Holm p 1.5e-08
+    qwen2.5  N1000    61.5952 vs reference         37.9157  Holm p 1.5e-08
+    gemma2   N200     74.4479 vs reference         39.1868  Holm p 1.5e-08
+    gemma2   N1000    82.9785 vs reference         39.1731  Holm p 1.5e-08
+    llama3.1 N200     49.2337 vs reference         38.6992  Holm p 1.5e-08
+    llama3.1 N1000    55.7566 vs reference         38.6987  Holm p 1.5e-08
+    mistral  N200     42.4419 vs reference         38.2778  Holm p 1.5e-08
+    mistral  N1000    43.9313 vs reference         38.2628  Holm p 1.5e-08

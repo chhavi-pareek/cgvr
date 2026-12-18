@@ -1117,6 +1117,15 @@
     - **E5:** where the cap binds, PARITY's time over the cap is below the best other policy with revision in at least half.
   - **Tables installed (12:45, before any run):** 24 of 24 passed the prompt check. Letter mass medians by rotation: Qwen 1.000, Mistral 0.976-0.993, Llama 0.511-0.901, Gemma 0.428-0.656. A check under Ollama (4-bit) shows why for Gemma: on some prompts it starts to explain ("The", 0.66) rather than answer with a letter. As in every round, a table is the letters' probabilities renormalized; the paper must state these masses. Round 22 queued behind round 21 (chain under caffeinate).
   - Reported without prediction: each model's per-condition shares and its S, W and M effects against the humans' (W lowers the shorter route by 0.17 in the humans, S by 0.01, M raises it by 0.08; 10% change their mind); change-of-mind errors; PARITY against C-rev; the time to get out, which PARITY's holds lengthen.
+  - **Results (2026-12-18 14:38, 16 of 16 jobs, no errors; `r22_rules.py` unchanged since 2089bc6; `bench/logs/ieee/r22/summary.txt`): E1, E2, E5 hold; E3 and E4 FAIL.**
+    - E1 holds for PARITY and C-rev, 8 of 8: rationing's route error (PARITY 0.031-0.099, C-rev 0.033-0.068) is below the full model's own route gap to humans (0.114-0.266).
+    - E2 holds, 8 of 8 for both: route gap to humans minus the model's -0.090..+0.028 (PARITY), -0.064..+0.021 (C-rev); with Gemma rationing moves the crowd TOWARDS the humans.
+    - E3 fails: C-rev's route error below the best standard in 0 of 8, above in 2 (Gemma N1000 0.067 vs view-LOD 0.040; Mistral N1000).
+    - E4 fails: C-rev drift below the best standard in 4 of 8, above in none.
+    - E5 holds: cap binds in 6; PARITY below C-rev over the cap in 5 of 6 (Qwen N200 p 0.10).
+    - Model vs humans (not predicted): route gap 0.11-0.27. Humans: W -0.17, S -0.01, M +0.08, 10% change their mind. Models overreact to W (Gemma -0.55, Qwen -0.33; Mistral, Llama ~0), react to S where humans do not (+0.06..+0.28), ignore M (~0); change of mind Qwen 8.6%, Gemma 20%, Llama 26%, Mistral 0.8%.
+    - **Time to get out (pre-registered as reported only, direction anticipated): PARITY 42-83 s against 38-39 s for the full model (+11% to +112%; Gemma N1000 83.0 vs 39.2); every other policy within 2.4 s (6%), C-rev within 1%.** Holding agents for the model (W = 30 s) distorts evacuation timing; the paper MUST say so (scope + robustness), and recommend C-rev or a short W where timing matters.
+    - **Reading:** rationing errors are smaller than the models' own error against people, so the fidelity target is the binding question, not rationing; the models themselves miss the human effects (Kuligowski caution stands). PARITY's guarantee on choices costs time in an evacuation.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
   stays on the system and method. Sourced data, framing and build plan are in
