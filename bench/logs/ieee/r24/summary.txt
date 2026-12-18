@@ -1,0 +1,20 @@
+Round 24 screen: visit ledger on the development pair (Qwen museum with memory, seeds 0-29, prefetch + revision). Means over seeds.
+N1000
+  parity/risk strict reh wait 30             person p99  149.9  over cap 0.011%  held   3.4 s/agent-h  drift  7.31  forced 0.03
+  cascade/rev-aware                          person p99   93.9  over cap 0.015%  held   0.0 s/agent-h  drift  2.92  forced 0.00
+  parity/visit 0.005 10 strict reh wait 30   person p99  154.2  over cap 0.009%  held   9.0 s/agent-h  drift  6.90  forced 0.10
+  parity/visit 0.005 20 strict reh wait 30   person p99  150.1  over cap 0.011%  held   3.4 s/agent-h  drift  7.31  forced 0.03
+  parity/visit 0.01 10 strict reh wait 30    person p99  154.5  over cap 0.009%  held   7.5 s/agent-h  drift  7.11  forced 0.08
+  parity/visit 0.01 20 strict reh wait 30    person p99  150.0  over cap 0.011%  held   3.4 s/agent-h  drift  7.30  forced 0.03
+  parity/visit 0.02 10 strict reh wait 30    person p99  157.2  over cap 0.009%  held   5.5 s/agent-h  drift  7.20  forced 0.07
+  parity/visit 0.02 20 strict reh wait 30    person p99  149.9  over cap 0.011%  held   3.4 s/agent-h  drift  7.31  forced 0.03
+N2000
+  parity/risk strict reh wait 30             person p99  171.1  over cap 0.021%  held   9.2 s/agent-h  drift  9.17  forced 0.14
+  cascade/rev-aware                          person p99  111.2  over cap 0.023%  held   0.0 s/agent-h  drift  3.95  forced 0.00
+  parity/visit 0.005 10 strict reh wait 30   person p99  166.8  over cap 0.023%  held  19.4 s/agent-h  drift  8.46  forced 0.31
+  parity/visit 0.005 20 strict reh wait 30   person p99  170.9  over cap 0.021%  held   9.3 s/agent-h  drift  9.24  forced 0.14
+  parity/visit 0.01 10 strict reh wait 30    person p99  169.3  over cap 0.022%  held  16.0 s/agent-h  drift  8.48  forced 0.26
+  parity/visit 0.01 20 strict reh wait 30    person p99  170.7  over cap 0.021%  held   9.3 s/agent-h  drift  9.10  forced 0.14
+  parity/visit 0.02 10 strict reh wait 30    person p99  168.9  over cap 0.023%  held  12.3 s/agent-h  drift  8.85  forced 0.21
+  parity/visit 0.02 20 strict reh wait 30    person p99  171.0  over cap 0.021%  held   9.3 s/agent-h  drift  9.14  forced 0.14
+Rule (STATE.md, 570bd31): person p99 <= C-rev's, over cap <= PARITY's + 0.01 points, held <= 2x PARITY's, at both sizes. Qualifying: none. Not adopted, not validated.
