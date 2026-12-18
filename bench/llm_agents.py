@@ -294,6 +294,10 @@ def main():
         if "curve" in rsum[0]:
             for r in rsum:
                 r["w1"] = 0.0
+        if a.csv and a.scenario == "exits":  # round 22: the full model's crowd per seed, to compare with the human data
+            rows_out += [dict(scenario=a.scenario, model=a.model, order_free=a.order_free, cap=a.cap, condition="reference",
+                              n=n, seed=sd, **{k: v for k, v in r.items() if k not in ("curve", "policy", "n")})
+                         for sd, r in zip(a.seeds, rsum)]
         ro = {k: np.nanmean([r[k] for r in rsum]) for k in outk}
         print(f"\nN = {n}: {dec_rate:.1f} decisions/s needed for every decision to be the model's "
               f"({100 * min(1.0, 0.9 / lat.mean() / dec_rate):.0f}% servable);  reference "
