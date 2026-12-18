@@ -1107,6 +1107,7 @@
     - **E3:** C-rev's route error is below the best standard baseline's in >= 6 of 8.
     - **E4:** C-rev's mean drift is below the best standard baseline's in >= 6 of 8.
     - **E5:** where the cap binds, PARITY's time over the cap is below the best other policy with revision in at least half.
+  - **Tables installed (12:45, before any run):** 24 of 24 passed the prompt check. Letter mass medians by rotation: Qwen 1.000, Mistral 0.976-0.993, Llama 0.511-0.901, Gemma 0.428-0.656. A check under Ollama (4-bit) shows why for Gemma: on some prompts it starts to explain ("The", 0.66) rather than answer with a letter. As in every round, a table is the letters' probabilities renormalized; the paper must state these masses. Round 22 queued behind round 21 (chain under caffeinate).
   - Reported without prediction: each model's per-condition shares and its S, W and M effects against the humans' (W lowers the shorter route by 0.17 in the humans, S by 0.01, M raises it by 0.08; 10% change their mind); change-of-mind errors; PARITY against C-rev; the time to get out, which PARITY's holds lengthen.
 - **Application: Mysore Palace during Dasara (2026-10-05).** The course project is framed on a real
   site: SDG 11.4 and 11.7, a real-time twin of the palace grounds on Jamboo Savari day. The patent
