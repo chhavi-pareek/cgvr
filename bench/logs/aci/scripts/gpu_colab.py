@@ -17,6 +17,8 @@ Round 21, in the same runtime afterwards (models already downloaded):
 builds the bf16 answer table of the free-text museum (llm/freetext.py, 165,888 contexts) for each model, prefix caching on.
 Round 22: `gpu_colab.py exits` builds the two-exit room's tables (llm/exits.py) under all six rotations of the options,
 then download /content/exits_out.zip.
+Round 23 (notebooks/r23_bigger_model.ipynb): `gpu_colab.py big` times single calls of Qwen2.5-32B and Qwen2.5-7B, both
+AWQ 4-bit, and builds Qwen2.5-32B's answer tables (base station and the three memory scenarios); download /content/big_out.zip.
 """
 import json
 import os
@@ -30,6 +32,7 @@ OUT = "/content/gpu_out" if os.path.isdir("/content") else os.path.join(ROOT, "b
 MODELS = {"qwen2.5:7b": "Qwen/Qwen2.5-7B-Instruct", "mistral:7b": "mistralai/Mistral-7B-Instruct-v0.3",
           "llama3.1:8b": "meta-llama/Llama-3.1-8B-Instruct", "gemma2:9b": "google/gemma-2-9b-it"}
 BATCHES = (8, 32, 128, 512, 2048)
+BIG = {"qwen2.5:7b-awq": "Qwen/Qwen2.5-7B-Instruct-AWQ", "qwen2.5:32b": "Qwen/Qwen2.5-32B-Instruct-AWQ"}
 
 
 def load(model, prefix_caching):
@@ -153,14 +156,55 @@ def exits(model):
 
 FT_OUT = OUT.replace("gpu_out", "freetext_out") if os.path.isdir("/content") else os.path.join(ROOT, "bench", "logs", "ieee", "r21", "gpu")
 EX_OUT = OUT.replace("gpu_out", "exits_out") if os.path.isdir("/content") else os.path.join(ROOT, "bench", "logs", "ieee", "r22", "gpu")
+BIG_OUT = OUT.replace("gpu_out", "big_out") if os.path.isdir("/content") else os.path.join(ROOT, "bench", "logs", "ieee", "r23", "gpu")
+
+
+def big(model):
+    """Round 23: single-call latency on museum prompts (the 32B/7B ratio sets the larger model's speed), then, for the
+    32B model only, the answer tables of the base station (the runs read its latency column) and the three memory
+    scenarios, with each context's letter mass. AWQ runs in float16, its checkpoints' dtype."""
+    import numpy as np
+    import torch
+    import vllm
+    from vllm import LLM, SamplingParams
+
+    from llm import airport_mem, museum_mem, policy, station_mem
+    tag = model.replace(":", "_")
+    llm = LLM(model=BIG[model], dtype="auto", max_model_len=2048, enable_prefix_caching=False,
+              gpu_memory_utilization=0.85, seed=0)
+    sp = SamplingParams(temperature=0, max_tokens=1, logprobs=20)
+    order = np.random.default_rng(0).permutation(museum_mem.N_CTX)
+    pr = [render(model, museum_mem.prompt(int(c))) for c in order[:68]]
+    llm.generate(pr[:4], sp, use_tqdm=False)                                    # warm-up
+    lat = []
+    for p in pr[4:]:                                                             # one call at a time
+        t0 = time.perf_counter()
+        llm.generate([p], sp, use_tqdm=False)
+        lat.append(time.perf_counter() - t0)
+    res = {"model": model, "hf": BIG[model], "gpu": torch.cuda.get_device_name(0), "vllm": vllm.__version__,
+           "torch": torch.__version__, "single_call_s": lat, "tables": {}}
+    print(model, f"single call median {1e3 * np.median(lat):.1f} ms", flush=True)
+    for name, scn in ((("station", None), ("station_mem", station_mem), ("museum_mem", museum_mem),
+                       ("airport_mem", airport_mem)) if model == "qwen2.5:32b" else ()):
+        pf, n = (policy.prompt, policy.N_CTX) if scn is None else (scn.prompt, scn.N_CTX)
+        t0 = time.perf_counter()
+        outs = llm.generate([render(model, pf(c)) for c in range(n)], sp, use_tqdm=False)
+        d = [policy.letter_dist(((v.decoded_token, v.logprob) for v in o.outputs[0].logprobs[0].values())) for o in outs]
+        P, mass = np.array([x[0] for x in d]), np.array([x[1] for x in d])
+        np.savez(os.path.join(BIG_OUT, f"{tag}_{name}.npz"), P=P, letter_mass=mass, model=model, hf=BIG[model],
+                 seconds=time.perf_counter() - t0, first_prompt=pf(0), last_prompt=pf(n - 1))
+        res["tables"][name] = {"contexts": n, "seconds": time.perf_counter() - t0, "letter_mass_mean": float(mass.mean())}
+        print(model, name, res["tables"][name], flush=True)
+    json.dump(res, open(os.path.join(BIG_OUT, f"{tag}.json"), "w"), indent=1)
 
 
 def main(mode=None):
-    out = {None: OUT, "freetext": FT_OUT, "exits": EX_OUT}[mode]
+    out = {None: OUT, "freetext": FT_OUT, "exits": EX_OUT, "big": BIG_OUT}[mode]
     os.makedirs(out, exist_ok=True)
-    for model in MODELS:
+    for model in (BIG if mode == "big" else MODELS):
         tag = model.replace(':', '_')
-        done = {None: f"{tag}.json", "freetext": f"{tag}_museum_freetext_bf16.npz", "exits": f"{tag}_exits_rot5_bf16.npz"}[mode]
+        done = {None: f"{tag}.json", "freetext": f"{tag}_museum_freetext_bf16.npz", "exits": f"{tag}_exits_rot5_bf16.npz",
+                "big": f"{tag}.json"}[mode]
         if os.path.exists(os.path.join(out, done)):
             continue
         r = subprocess.run([sys.executable, os.path.abspath(__file__)] + ([mode] if mode else []) + [model])  # a fresh process frees the GPU
@@ -174,7 +218,7 @@ def main(mode=None):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args[:1] in (["freetext"], ["exits"]):
-        {"freetext": freetext, "exits": exits}[args[0]](args[1]) if len(args) > 1 else main(args[0])
+    if args[:1] in (["freetext"], ["exits"], ["big"]):
+        {"freetext": freetext, "exits": exits, "big": big}[args[0]](args[1]) if len(args) > 1 else main(args[0])
     else:
         one(args[0]) if args else main()
