@@ -1064,6 +1064,15 @@
     - **R5 (x1):** CR's mean drift below PARITY's in >= 16 of 24, above in none.
     - **R6 (x1):** in the Gemma museum PARITY keeps agents over the cap less than CR at both N (the ledger is still needed for the tail).
   - **Adoption rule (fixed now):** if R1, R3, R4 and R5 all hold, the paper recommends CR in place of C-rev as the scheduler for the mean; otherwise it keeps C-rev and reports CR as a tested variant. Reported without prediction: time over the cap, crowd TV and person p99 against C-rev; drift against C+r.
+  - **Results (2026-12-18 11:46, 36 of 36 jobs, no errors; `r20_rules.py` unchanged since 50366c2; `bench/logs/ieee/r20/summary.txt`): R2, R5 and R6 hold; R1, R3 and R4 FAIL. Adoption rule: keep C-rev; CR is reported as a tested variant.**
+    - R1 fails: at x0.5 CR is below C-rev in 4 of 12 pairs and **above in 5** (the Qwen, Gemma and Mistral airports, the Llama and Mistral stations); median ratio 1.04.
+    - R2 holds: in the Gemma and Mistral museums at x0.5 rehearsal halves C-rev's drift (28.4 against 55.9, 13.2 against 27.5; ratios 0.51 and 0.48), and CR is then below PARITY there too (28.4 against 30.7, 13.2 against 16.9).
+    - R3 fails narrowly: at x0.5 CR is below PARITY in 9 of 12 and above in 1 (Llama airport, 0.797 against 0.759, Holm p 0.0015); the Llama museum, where C-rev was above PARITY, is now level (4.47 against 4.59, p 0.24).
+    - R4 fails: at x1 CR is above C-rev in 15 of 24 (limit 6), median ratio 1.09 (0.82-1.20). Rehearsal costs budget where the model keeps up.
+    - R5 holds: at x1 CR is below PARITY in 21 of 24, above in none (median 0.76).
+    - R6 holds: in the Gemma museum PARITY keeps agents over the cap less than CR at both N (ratios 0.32 and 0.58).
+    - Without prediction: CR against cascade with rehearsal lower in 24 of 24 (x1, median 0.71) and 12 of 12 (x0.5, 0.81); crowd TV higher than C-rev's in 16 of 24 at x1.
+    - **Reading:** rehearsal removes C-rev's half-speed loss in exactly the museums where it lost to PARITY, and costs about 9% elsewhere. Across both speeds CR is above PARITY in 1 of 36 settings, C-rev in 3 of 36 (round 19). Neither variant dominates the other; the paper keeps C-rev as the recommended scheduler for the mean, by the rule fixed in advance, and reports CR as the variant for a model that cannot keep up.
 - **GPU check, Colab A100-SXM4-80GB, vLLM 0.35.0, bf16 (2026-12-18 05:11-05:45 UTC; `bench/logs/ieee/gpu/run2/*.json`, tables `*.npy`; run1 kept, its Mistral rows invalid).**
   - Calls/s, one at a time / batches of 2048 distinct museum contexts: Qwen 46 / 100, Gemma 34 / 82, Llama 42 / 104, Mistral 42 / 99 (the Mac: 1.3, and 1.08-1.29 at 1-8 concurrent requests). Batching about doubles the sequential rate; it saturates by 128-512.
   - bf16 against the Mac's 4-bit tables, mean TV (same top action) station / museum / airport: Qwen 0.073 / 0.073 / 0.149 (93 / 93 / 85%), Gemma 0.064 / 0.066 / 0.115 (94 / 93 / 88%), Llama 0.145 / 0.122 / 0.176 (84 / 84 / 78%), Mistral 0.099 / 0.206 / 0.092 (90 / 80 / 93%).
