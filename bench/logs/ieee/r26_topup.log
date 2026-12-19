@@ -1,0 +1,14 @@
+uniform answers: route gap to humans 0.153
+gemini-3.6-flash: 590 requests for 24 contexts; spent so far $2.705
+  500/590  $2.706
+  590/590  $2.706
+/Users/user/Documents/Sem VII Notes/CGVR (CS373IA)/EL/cgvr/bench/logs/aci/scripts/r26_gemini.py:137: RuntimeWarning: Mean of empty slice
+  P = np.nanmean(np.where(let > 0, per, np.nan), axis=1)
+gemini-3.6-flash: pass 0, 441 contexts sampled, the crowd reached 0 more
+/Users/user/Documents/Sem VII Notes/CGVR (CS373IA)/EL/cgvr/bench/logs/aci/scripts/r26_gemini.py:180: RuntimeWarning: invalid value encountered in divide
+  mass = let[s["done"]] / (let[s["done"]] + s["other"][s["done"]].sum(1))
+gemini-3.6-flash {"contexts": 441, "letter_mass_median": NaN, "share": [0.5386245931343944, 0.5345936975879843, 0.04448231247405468, 0.01611231845770172, 0.8256082176515747, 0.8394314799454949, 0.11224612284514708, 0.3580166310094429], "route_gap": 0.19197256555827108, "route_gap_sd": 0.0020189770209155427, "effects": {"S": 0.2503723824493811, "W": -0.5518501508832755, "M": 0.05679822022386327}, "change": 0.14857105016129454, "change_gap": 0.13343541503612041, "t_out": 37.48353006117358}
+humans {"share": [0.5, 0.5263157894736842, 0.25, 0.3448275862068966, 0.39655172413793105, 0.5172413793103449, 0.288135593220339, 0.38333333333333336], "effects": {"S": -0.00897033641965811, "W": -0.16845309504034772, "M": 0.08425769274149719}, "change": 0.10149463646697104}
+G1 gemini-3.6-flash: route gap to humans 0.192 >= 0.10: HOLDS
+G2 gemini-3.6-flash: route gap 0.192 below the random-answer crowd's 0.153: FAILS
+spent $2.706
