@@ -12,3 +12,75 @@ humans {"share": [0.5, 0.5263157894736842, 0.25, 0.3448275862068966, 0.396551724
 G1 gemini-3.6-flash: route gap to humans 0.192 >= 0.10: HOLDS
 G2 gemini-3.6-flash: route gap 0.192 below the random-answer crowd's 0.153: FAILS
 spent $2.706
+uniform answers: route gap to humans 0.153
+gemini-3.6-flash: 584 requests for 24 contexts; spent so far $2.706
+Traceback (most recent call last):
+  File "/Users/user/Documents/Sem VII Notes/CGVR (CS373IA)/EL/cgvr/bench/logs/aci/scripts/r26_gemini.py", line 201, in <module>
+    main()
+    ~~~~^^
+  File "/Users/user/Documents/Sem VII Notes/CGVR (CS373IA)/EL/cgvr/bench/logs/aci/scripts/r26_gemini.py", line 171, in main
+    sample(model, np.flatnonzero(need))
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/user/Documents/Sem VII Notes/CGVR (CS373IA)/EL/cgvr/bench/logs/aci/scripts/r26_gemini.py", line 111, in sample
+    r, (c, rot, _) = f.result(), futs[f]
+                     ~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/_base.py", line 447, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/Users/user/Documents/Sem VII Notes/CGVR (CS373IA)/EL/cgvr/bench/logs/aci/scripts/r26_gemini.py", line 84, in ask
+    out = json.loads(urllib.request.urlopen(req, timeout=60).read())
+                     ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 187, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 487, in open
+    response = self._open(req, data)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 504, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 1381, in https_open
+    return self.do_open(http.client.HTTPSConnection, req,
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        context=self._context)
+                        ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 1337, in do_open
+    r = h.getresponse()
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1478, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 343, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 304, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socket.py", line 729, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ssl.py", line 1315, in recv_into
+    return self.read(nbytes, buffer)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ssl.py", line 1149, in read
+    return self._sslobj.read(len, buffer)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+ConnectionResetError: [Errno 54] Connection reset by peer
+uniform answers: route gap to humans 0.153
+gemini-3.6-flash: 584 requests for 24 contexts; spent so far $2.706
+  500/584  $2.801
+  584/584  $2.817
+/Users/user/Documents/Sem VII Notes/CGVR (CS373IA)/EL/cgvr/bench/logs/aci/scripts/r26_gemini.py:137: RuntimeWarning: Mean of empty slice
+  P = np.nanmean(np.where(let > 0, per, np.nan), axis=1)
+gemini-3.6-flash: pass 0, 441 contexts sampled, the crowd reached 0 more
+gemini-3.6-flash {"contexts": 441, "letter_mass_median": 1.0, "share": [0.5331464533990288, 0.5334872877009478, 0.04365671255733765, 0.015169680191322586, 0.8242747363254572, 0.8384419741871498, 0.11235957275848671, 0.08889093272689608], "route_gap": 0.22477440300074764, "route_gap_sd": 0.0020130697046221733, "effects": {"S": 0.18462677053733828, "W": -0.6173183883446351, "M": -0.009361900058498518}, "change": 0.17784101222141463, "change_gap": 0.16292557448947717, "t_out": 37.5129254664582}
+humans {"share": [0.5, 0.5263157894736842, 0.25, 0.3448275862068966, 0.39655172413793105, 0.5172413793103449, 0.288135593220339, 0.38333333333333336], "effects": {"S": -0.00897033641965811, "W": -0.16845309504034772, "M": 0.08425769274149719}, "change": 0.10149463646697104}
+G1 gemini-3.6-flash: route gap to humans 0.225 >= 0.10: HOLDS
+G2 gemini-3.6-flash: route gap 0.225 below the random-answer crowd's 0.153: FAILS
+spent $2.817

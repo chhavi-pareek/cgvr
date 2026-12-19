@@ -86,7 +86,7 @@ def ask(model, c, rot, i):
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504):
                 raise RuntimeError(f"{model}: HTTP {e.code} {e.read()[:200]!r}")
-        except (urllib.error.URLError, TimeoutError):
+        except OSError:                                   # URLError, timeouts and dropped connections: retry
             pass
         time.sleep(min(60, 2 ** attempt))
     else:
