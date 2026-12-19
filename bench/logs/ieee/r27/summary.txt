@@ -1,0 +1,167 @@
+Part A: 72 of 72 setting-caps; Part B: 18 of 18 variant-settings
+the cap binds in 15 of 24 at 5 nats, 2 of 24 at 10 nats, 0 of 24 at 20 nats
+    5 nats: ['station qwen2.5 N1000 k5', 'station qwen2.5 N2000 k5', 'station gemma2 N1000 k5', 'station gemma2 N2000 k5', 'station mistral N1000 k5', 'station mistral N2000 k5', 'museum qwen2.5 N1000 k5', 'museum qwen2.5 N2000 k5', 'museum gemma2 N1000 k5', 'museum gemma2 N2000 k5', 'airport qwen2.5 N1000 k5', 'airport qwen2.5 N2000 k5', 'airport gemma2 N1000 k5', 'airport gemma2 N2000 k5', 'airport mistral N2000 k5']
+    10 nats: ['museum gemma2 N1000 k10', 'museum gemma2 N2000 k10']
+    20 nats: []
+T0 at 10 nats, where the cap binds, PARITY's time over it vs the best rival with revision: lower in 2, higher in 0 of 2; median ratio 0.65 (0.56-0.74): HOLDS
+    museum gemma2 N1000 k10               0.0016 vs cascade/reh 0.2               0.0022  Holm p 0.0022
+    museum gemma2 N2000 k10               0.0016 vs cascade/rev-aware reh 0.2     0.0029  Holm p 0.00025
+T1b at 5 nats, where the cap binds, PARITY's time over it vs the best rival with revision: lower in 2, higher in 8 of 15; median ratio 1.42 (0.07-5.33): FAILS  higher: ['station mistral N1000 k5', 'station mistral N2000 k5', 'museum qwen2.5 N1000 k5', 'airport qwen2.5 N1000 k5', 'airport qwen2.5 N2000 k5', 'airport gemma2 N1000 k5', 'airport gemma2 N2000 k5', 'airport mistral N2000 k5']
+    station qwen2.5 N1000 k5              0.0024 vs view_lod                      0.0111  Holm p 4.8e-08
+    station qwen2.5 N2000 k5              0.0014 vs round_robin                   0.0194  Holm p 2.8e-08
+    station gemma2 N1000 k5               0.0289 vs round_robin                   0.0216  Holm p 0.07
+    station gemma2 N2000 k5               0.0311 vs round_robin                   0.0300  Holm p 1
+    station mistral N1000 k5              0.0034 vs cascade/rev-aware             0.0009  Holm p 3.5e-06
+    station mistral N2000 k5              0.0073 vs cascade/rev-aware             0.0014  Holm p 2.8e-08
+    museum qwen2.5 N1000 k5               0.0214 vs cascade/rev-aware             0.0151  Holm p 0.0014
+    museum qwen2.5 N2000 k5               0.0198 vs cascade/rev-aware             0.0194  Holm p 1
+    museum gemma2 N1000 k5                0.0490 vs cascade/rev-aware             0.0531  Holm p 1
+    museum gemma2 N2000 k5                0.0550 vs cascade/rev-aware reh 0.2     0.0643  Holm p 0.014
+    airport qwen2.5 N1000 k5              0.0022 vs cascade/rev-aware             0.0007  Holm p 3.9e-06
+    airport qwen2.5 N2000 k5              0.0033 vs cascade/rev-aware             0.0017  Holm p 4.2e-06
+    airport gemma2 N1000 k5               0.0032 vs cascade                       0.0021  Holm p 0.0022
+    airport gemma2 N2000 k5               0.0046 vs cascade/rev-aware             0.0031  Holm p 0.0068
+    airport mistral N2000 k5              0.0031 vs cascade/rev-aware             0.0010  Holm p 4.8e-08
+T1a the cap binds in more settings at 5 nats than at 10 (15 vs 2): HOLDS
+T2 at 20 nats the cap binds in at most 2 of 24 (0): HOLDS
+T3 PARITY's held time at 5 nats vs at 10 (a tighter cap holds longer: 'lower' here counts 10 below 5): lower in 24, higher in 0 of 24; median ratio 0.22 (0.05-0.74): HOLDS
+    station qwen2.5 N1000                 1.1374 vs PARITY at 5 nats             22.7465  Holm p 4.5e-08
+    station qwen2.5 N2000                 3.0504 vs PARITY at 5 nats             29.3252  Holm p 4.5e-08
+    station gemma2 N1000                  6.4144 vs PARITY at 5 nats             35.6907  Holm p 4.5e-08
+    station gemma2 N2000                  9.9712 vs PARITY at 5 nats             36.6786  Holm p 4.5e-08
+    station llama3.1 N1000                0.3196 vs PARITY at 5 nats              3.5139  Holm p 5.2e-06
+    station llama3.1 N2000                0.7145 vs PARITY at 5 nats              3.8012  Holm p 4.5e-08
+    station mistral N1000                 1.0683 vs PARITY at 5 nats              9.6637  Holm p 4.5e-08
+    station mistral N2000                 2.5773 vs PARITY at 5 nats             12.6481  Holm p 4.5e-08
+    museum qwen2.5 N1000                  3.4892 vs PARITY at 5 nats             38.2401  Holm p 4.5e-08
+    museum qwen2.5 N2000                  6.6621 vs PARITY at 5 nats             56.5660  Holm p 4.5e-08
+    museum gemma2 N1000                  17.4784 vs PARITY at 5 nats             78.5416  Holm p 4.5e-08
+    museum gemma2 N2000                  19.9766 vs PARITY at 5 nats             88.5072  Holm p 4.5e-08
+    museum llama3.1 N1000                11.3610 vs PARITY at 5 nats             21.3948  Holm p 4.5e-08
+    museum llama3.1 N2000                23.9088 vs PARITY at 5 nats             36.3576  Holm p 4.5e-08
+    museum mistral N1000                  2.1749 vs PARITY at 5 nats             11.4331  Holm p 4.5e-08
+    museum mistral N2000                  5.2206 vs PARITY at 5 nats             16.3384  Holm p 4.5e-08
+    airport qwen2.5 N1000                 2.0529 vs PARITY at 5 nats             15.6893  Holm p 4.5e-08
+    airport qwen2.5 N2000                 8.1713 vs PARITY at 5 nats             28.3485  Holm p 4.5e-08
+    airport gemma2 N1000                 23.1540 vs PARITY at 5 nats             58.8413  Holm p 4.5e-08
+    airport gemma2 N2000                 40.2097 vs PARITY at 5 nats             91.1570  Holm p 4.5e-08
+    airport llama3.1 N1000                3.4873 vs PARITY at 5 nats             11.9249  Holm p 5.2e-06
+    airport llama3.1 N2000               16.3738 vs PARITY at 5 nats             24.9678  Holm p 4.5e-08
+    airport mistral N1000                38.0441 vs PARITY at 5 nats             62.5131  Holm p 3.2e-07
+    airport mistral N2000                77.5574 vs PARITY at 5 nats            105.4505  Holm p 5.2e-06
+T4 Gemma museum at 10 nats, each variant's time over the cap vs the best rival with revision: lower in 7, higher in 2 of 18; median ratio 0.76 (0.34-2.94): FAILS  higher: ['rho0 N2000', 'tau0.25 N1000']
+    A0.1 N1000                            0.0014 vs cascade/reh 0.2               0.0022  Holm p 0.00031
+    A0.1 N2000                            0.0012 vs cascade/rev-aware reh 0.2     0.0029  Holm p 6.4e-07
+    A0.4 N1000                            0.0031 vs cascade/reh 0.2               0.0022  Holm p 0.83
+    A0.4 N2000                            0.0021 vs cascade/rev-aware reh 0.2     0.0029  Holm p 0.26
+    X0.25 N1000                           0.0012 vs cascade/reh 0.2               0.0022  Holm p 0.00073
+    X0.25 N2000                           0.0014 vs cascade/rev-aware reh 0.2     0.0029  Holm p 0.00085
+    rho0 N1000                            0.0024 vs cascade/reh 0.2               0.0022  Holm p 0.26
+    rho0 N2000                            0.0085 vs cascade/rev-aware reh 0.2     0.0029  Holm p 2.2e-06
+    rho0.4 N1000                          0.0024 vs cascade/reh 0.2               0.0022  Holm p 0.83
+    rho0.4 N2000                          0.0023 vs cascade/rev-aware reh 0.2     0.0029  Holm p 0.44
+    W15 N1000                             0.0030 vs cascade/reh 0.2               0.0022  Holm p 0.26
+    W15 N2000                             0.0024 vs cascade/rev-aware reh 0.2     0.0029  Holm p 0.085
+    W60 N1000                             0.0014 vs cascade/reh 0.2               0.0022  Holm p 0.031
+    W60 N2000                             0.0010 vs cascade/rev-aware reh 0.2     0.0029  Holm p 6.2e-06
+    tau0.25 N1000                         0.0023 vs cascade/reh 0.2               0.0022  Holm p 0.00087
+    tau0.25 N2000                         0.0015 vs cascade/rev-aware reh 0.2     0.0029  Holm p 0.0011
+    tau1 N1000                            0.0029 vs cascade/reh 0.2               0.0022  Holm p 0.096
+    tau1 N2000                            0.0016 vs cascade/rev-aware reh 0.2     0.0029  Holm p 0.00038
+-- reported without prediction
+--  5 nats: mean drift, PARITY vs C-rev, every setting: lower in 2, higher in 18 of 24; median ratio 1.45 (0.63-2.56): reported only  higher: ['station llama3.1 N1000 k5', 'station llama3.1 N2000 k5', 'station mistral N1000 k5', 'station mistral N2000 k5', 'museum qwen2.5 N1000 k5', 'museum qwen2.5 N2000 k5', 'museum gemma2 N1000 k5', 'museum llama3.1 N1000 k5', 'museum mistral N1000 k5', 'museum mistral N2000 k5', 'airport qwen2.5 N1000 k5', 'airport qwen2.5 N2000 k5', 'airport gemma2 N1000 k5', 'airport gemma2 N2000 k5', 'airport llama3.1 N1000 k5', 'airport llama3.1 N2000 k5', 'airport mistral N1000 k5', 'airport mistral N2000 k5']
+    station qwen2.5 N1000 k5              0.5652 vs C-rev                         0.7064  Holm p 3.5e-05
+    station qwen2.5 N2000 k5              0.5576 vs C-rev                         0.8849  Holm p 4.5e-08
+    station gemma2 N1000 k5               1.9993 vs C-rev                         1.7097  Holm p 0.012
+    station gemma2 N2000 k5               2.1397 vs C-rev                         1.9505  Holm p 0.38
+    station llama3.1 N1000 k5             0.2401 vs C-rev                         0.1565  Holm p 4.5e-08
+    station llama3.1 N2000 k5             0.2469 vs C-rev                         0.1831  Holm p 4.5e-08
+    station mistral N1000 k5              1.0931 vs C-rev                         0.5996  Holm p 4.5e-08
+    station mistral N2000 k5              1.2396 vs C-rev                         0.6228  Holm p 4.5e-08
+    museum qwen2.5 N1000 k5               7.0657 vs C-rev                         2.7550  Holm p 4.5e-08
+    museum qwen2.5 N2000 k5               7.3249 vs C-rev                         3.8104  Holm p 4.5e-08
+    museum gemma2 N1000 k5               14.1513 vs C-rev                        11.3221  Holm p 0.0052
+    museum gemma2 N2000 k5               15.8098 vs C-rev                        16.8371  Holm p 0.3
+    museum llama3.1 N1000 k5              2.3973 vs C-rev                         1.9771  Holm p 5.6e-08
+    museum llama3.1 N2000 k5              2.3709 vs C-rev                         2.3422  Holm p 0.9
+    museum mistral N1000 k5               0.6185 vs C-rev                         0.3276  Holm p 4.5e-08
+    museum mistral N2000 k5               0.8517 vs C-rev                         0.4912  Holm p 5.6e-08
+    airport qwen2.5 N1000 k5              2.0908 vs C-rev                         0.8983  Holm p 4.5e-08
+    airport qwen2.5 N2000 k5              2.5929 vs C-rev                         1.3560  Holm p 4.5e-08
+    airport gemma2 N1000 k5               3.1935 vs C-rev                         2.1059  Holm p 4.5e-08
+    airport gemma2 N2000 k5               3.5796 vs C-rev                         2.5950  Holm p 4.5e-08
+    airport llama3.1 N1000 k5             0.3730 vs C-rev                         0.3475  Holm p 0.0015
+    airport llama3.1 N2000 k5             0.4449 vs C-rev                         0.4241  Holm p 0.0093
+    airport mistral N1000 k5              1.8837 vs C-rev                         1.0850  Holm p 4.5e-08
+    airport mistral N2000 k5              2.3153 vs C-rev                         1.5274  Holm p 4.5e-08
+--  10 nats: mean drift, PARITY vs C-rev, every setting: lower in 0, higher in 20 of 24; median ratio 1.49 (0.94-2.60): reported only  higher: ['station qwen2.5 N1000 k10', 'station qwen2.5 N2000 k10', 'station llama3.1 N1000 k10', 'station llama3.1 N2000 k10', 'station mistral N1000 k10', 'station mistral N2000 k10', 'museum qwen2.5 N1000 k10', 'museum qwen2.5 N2000 k10', 'museum gemma2 N1000 k10', 'museum llama3.1 N1000 k10', 'museum mistral N1000 k10', 'museum mistral N2000 k10', 'airport qwen2.5 N1000 k10', 'airport qwen2.5 N2000 k10', 'airport gemma2 N1000 k10', 'airport gemma2 N2000 k10', 'airport llama3.1 N1000 k10', 'airport llama3.1 N2000 k10', 'airport mistral N1000 k10', 'airport mistral N2000 k10']
+    station qwen2.5 N1000 k10             1.0331 vs C-rev                         0.7064  Holm p 4.5e-08
+    station qwen2.5 N2000 k10             1.1844 vs C-rev                         0.8849  Holm p 4.5e-08
+    station gemma2 N1000 k10              1.8965 vs C-rev                         1.7097  Holm p 0.099
+    station gemma2 N2000 k10              2.0925 vs C-rev                         1.9505  Holm p 0.099
+    station llama3.1 N1000 k10            0.2010 vs C-rev                         0.1565  Holm p 4.5e-08
+    station llama3.1 N2000 k10            0.2345 vs C-rev                         0.1831  Holm p 4.5e-08
+    station mistral N1000 k10             1.0816 vs C-rev                         0.5996  Holm p 4.5e-08
+    station mistral N2000 k10             1.2001 vs C-rev                         0.6228  Holm p 4.5e-08
+    museum qwen2.5 N1000 k10              7.1711 vs C-rev                         2.7550  Holm p 4.5e-08
+    museum qwen2.5 N2000 k10              8.9501 vs C-rev                         3.8104  Holm p 4.5e-08
+    museum gemma2 N1000 k10              15.0638 vs C-rev                        11.3221  Holm p 0.00022
+    museum gemma2 N2000 k10              15.7978 vs C-rev                        16.8371  Holm p 0.69
+    museum llama3.1 N1000 k10             2.2727 vs C-rev                         1.9771  Holm p 0.00039
+    museum llama3.1 N2000 k10             2.4663 vs C-rev                         2.3422  Holm p 0.099
+    museum mistral N1000 k10              0.7523 vs C-rev                         0.3276  Holm p 4.5e-08
+    museum mistral N2000 k10              1.0010 vs C-rev                         0.4912  Holm p 4.5e-08
+    airport qwen2.5 N1000 k10             2.2537 vs C-rev                         0.8983  Holm p 4.5e-08
+    airport qwen2.5 N2000 k10             2.7958 vs C-rev                         1.3560  Holm p 4.5e-08
+    airport gemma2 N1000 k10              3.3751 vs C-rev                         2.1059  Holm p 4.5e-08
+    airport gemma2 N2000 k10              3.9176 vs C-rev                         2.5950  Holm p 4.5e-08
+    airport llama3.1 N1000 k10            0.3659 vs C-rev                         0.3475  Holm p 0.0086
+    airport llama3.1 N2000 k10            0.4502 vs C-rev                         0.4241  Holm p 0.0014
+    airport mistral N1000 k10             2.0705 vs C-rev                         1.0850  Holm p 4.5e-08
+    airport mistral N2000 k10             2.4919 vs C-rev                         1.5274  Holm p 4.5e-08
+--  20 nats: mean drift, PARITY vs C-rev, every setting: lower in 0, higher in 19 of 24; median ratio 1.48 (0.98-2.60): reported only  higher: ['station qwen2.5 N1000 k20', 'station qwen2.5 N2000 k20', 'station llama3.1 N1000 k20', 'station llama3.1 N2000 k20', 'station mistral N1000 k20', 'station mistral N2000 k20', 'museum qwen2.5 N1000 k20', 'museum qwen2.5 N2000 k20', 'museum gemma2 N1000 k20', 'museum llama3.1 N1000 k20', 'museum mistral N1000 k20', 'museum mistral N2000 k20', 'airport qwen2.5 N1000 k20', 'airport qwen2.5 N2000 k20', 'airport gemma2 N1000 k20', 'airport gemma2 N2000 k20', 'airport llama3.1 N2000 k20', 'airport mistral N1000 k20', 'airport mistral N2000 k20']
+    station qwen2.5 N1000 k20             0.9457 vs C-rev                         0.7064  Holm p 1.2e-07
+    station qwen2.5 N2000 k20             1.1109 vs C-rev                         0.8849  Holm p 4.5e-08
+    station gemma2 N1000 k20              1.8556 vs C-rev                         1.7097  Holm p 0.12
+    station gemma2 N2000 k20              2.0970 vs C-rev                         1.9505  Holm p 0.064
+    station llama3.1 N1000 k20            0.1886 vs C-rev                         0.1565  Holm p 4.5e-08
+    station llama3.1 N2000 k20            0.2135 vs C-rev                         0.1831  Holm p 4.5e-08
+    station mistral N1000 k20             1.0312 vs C-rev                         0.5996  Holm p 4.5e-08
+    station mistral N2000 k20             1.1045 vs C-rev                         0.6228  Holm p 4.5e-08
+    museum qwen2.5 N1000 k20              6.5879 vs C-rev                         2.7550  Holm p 4.5e-08
+    museum qwen2.5 N2000 k20              8.0987 vs C-rev                         3.8104  Holm p 4.5e-08
+    museum gemma2 N1000 k20              15.4175 vs C-rev                        11.3221  Holm p 8e-06
+    museum gemma2 N2000 k20              16.5034 vs C-rev                        16.8371  Holm p 0.53
+    museum llama3.1 N1000 k20             2.2235 vs C-rev                         1.9771  Holm p 3.1e-05
+    museum llama3.1 N2000 k20             2.4461 vs C-rev                         2.3422  Holm p 0.064
+    museum mistral N1000 k20              0.7178 vs C-rev                         0.3276  Holm p 4.5e-08
+    museum mistral N2000 k20              0.9772 vs C-rev                         0.4912  Holm p 4.5e-08
+    airport qwen2.5 N1000 k20             2.3393 vs C-rev                         0.8983  Holm p 4.5e-08
+    airport qwen2.5 N2000 k20             2.9942 vs C-rev                         1.3560  Holm p 4.5e-08
+    airport gemma2 N1000 k20              3.4806 vs C-rev                         2.1059  Holm p 4.5e-08
+    airport gemma2 N2000 k20              4.1679 vs C-rev                         2.5950  Holm p 4.5e-08
+    airport llama3.1 N1000 k20            0.3651 vs C-rev                         0.3475  Holm p 0.064
+    airport llama3.1 N2000 k20            0.4531 vs C-rev                         0.4241  Holm p 0.0017
+    airport mistral N1000 k20             2.1428 vs C-rev                         1.0850  Holm p 4.5e-08
+    airport mistral N2000 k20             2.5897 vs C-rev                         1.5274  Holm p 4.5e-08
+    5 nats: PARITY held 3.5-105.5 s/agent-h (median 28.8), forced 0.00-2.78 per agent-h
+    10 nats: PARITY held 0.3-77.6 s/agent-h (median 6.5), forced 0.00-2.11 per agent-h
+    20 nats: PARITY held 0.0-40.1 s/agent-h (median 0.3), forced 0.00-1.05 per agent-h
+    A0.1    N1000: over cap 0.144% (default 0.162%), drift 15.3 (15.1), held 33.2 s/agent-h (17.5), forced 0.79 (0.39)
+    A0.1    N2000: over cap 0.122% (default 0.162%), drift 16.0 (15.8), held 33.1 s/agent-h (20.0), forced 0.83 (0.47)
+    A0.4    N1000: over cap 0.310% (default 0.162%), drift 15.7 (15.1), held 4.6 s/agent-h (17.5), forced 0.09 (0.39)
+    A0.4    N2000: over cap 0.211% (default 0.162%), drift 16.2 (15.8), held 4.9 s/agent-h (20.0), forced 0.11 (0.47)
+    X0.25   N1000: over cap 0.117% (default 0.162%), drift 15.6 (15.1), held 21.4 s/agent-h (17.5), forced 0.49 (0.39)
+    X0.25   N2000: over cap 0.142% (default 0.162%), drift 15.9 (15.8), held 26.6 s/agent-h (20.0), forced 0.67 (0.47)
+    rho0    N1000: over cap 0.238% (default 0.162%), drift 15.7 (15.1), held 18.3 s/agent-h (17.5), forced 0.40 (0.39)
+    rho0    N2000: over cap 0.854% (default 0.162%), drift 20.9 (15.8), held 42.1 s/agent-h (20.0), forced 1.13 (0.47)
+    rho0.4  N1000: over cap 0.241% (default 0.162%), drift 15.1 (15.1), held 19.1 s/agent-h (17.5), forced 0.43 (0.39)
+    rho0.4  N2000: over cap 0.230% (default 0.162%), drift 15.8 (15.8), held 20.2 s/agent-h (20.0), forced 0.49 (0.47)
+    W15     N1000: over cap 0.304% (default 0.162%), drift 15.8 (15.1), held 11.9 s/agent-h (17.5), forced 0.63 (0.39)
+    W15     N2000: over cap 0.235% (default 0.162%), drift 16.7 (15.8), held 12.2 s/agent-h (20.0), forced 0.68 (0.47)
+    W60     N1000: over cap 0.145% (default 0.162%), drift 15.6 (15.1), held 30.8 s/agent-h (17.5), forced 0.23 (0.39)
+    W60     N2000: over cap 0.100% (default 0.162%), drift 15.8 (15.8), held 28.9 s/agent-h (20.0), forced 0.26 (0.47)
+    tau0.25 N1000: over cap 0.232% (default 0.162%), drift 15.5 (15.1), held 16.5 s/agent-h (17.5), forced 0.36 (0.39)
+    tau0.25 N2000: over cap 0.152% (default 0.162%), drift 15.6 (15.8), held 19.9 s/agent-h (20.0), forced 0.49 (0.47)
+    tau1    N1000: over cap 0.294% (default 0.162%), drift 16.3 (15.1), held 21.4 s/agent-h (17.5), forced 0.50 (0.39)
+    tau1    N2000: over cap 0.159% (default 0.162%), drift 16.2 (15.8), held 17.0 s/agent-h (20.0), forced 0.39 (0.47)
