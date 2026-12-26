@@ -15,7 +15,7 @@ namespace Parity
     /// <summary>Matched: PARITY is held to exactly what MassLOD spends this frame, each priced
     /// by its own measured costs -- the like-for-like comparison, and the default. Fraction and
     /// absolute are sim/tiered.py's two budget forms, kept for exploring.</summary>
-    public enum BudgetMode { Matched, Fraction, Absolute }
+    public enum BudgetMode { Matched, Fraction, Absolute, Original }
 
     public sealed class Director : MonoBehaviour
     {
@@ -40,7 +40,15 @@ namespace Parity
 
         public int Agents = 1200;
         const int CalibAgents = 2000;
-        public BudgetMode Budget = BudgetMode.Matched;
+        public BudgetMode Budget = BudgetMode.Original;
+        // What each mesh costs to draw over the card in the original demo (ms, M4, plaza, 2026-12-26).
+        // Meshes are cheaper here, which shrinks MassLOD's spend and a budget matched to it; the
+        // Original budget is MassLOD's spend at these prices, plus Headroom: the top two behaviour
+        // tiers cost within timing noise of each other, and at the bare figure that noise picks the crowd's.
+        // The tier costs themselves stay measured.
+        // shortcut: one machine's prices, re-measure if the demo moves to another GPU
+        static readonly double[] OriginalGeoMs = { 0.0065, 0.0033, 0.0007 };
+        const float Headroom = 1.25f;
         public float BudgetFrac = 0.25f;   // sim/tiered.py's budget_frac
         public float TargetMs = 16.7f;
         public float Cap = (float)(300.0 * ParityTable.PlazaESur);   // 3.969, as sim/tiered.py builds it
@@ -296,7 +304,7 @@ namespace Parity
             if (CoOp != c.CoOp) { CoOp = c.CoOp; Rebuild(n); }
             else if (n != Agents) Rebuild(n);
             if (c.BudgetMs > 0f) { Budget = BudgetMode.Absolute; TargetMs = c.BudgetMs; }
-            else Budget = c.BudgetMs < 0f ? BudgetMode.Fraction : BudgetMode.Matched;
+            else Budget = c.BudgetMs < 0f ? BudgetMode.Fraction : BudgetMode.Original;
             Look = c.Look;
             SimSpeed = c.Speed;
             if (Par.Uncapped) SetLedger(true);
@@ -883,7 +891,8 @@ namespace Parity
             }
             // two viewers have no MassLOD counterpart on screen to match, so co-op runs on the
             // fraction budget sized for two views
-            Par.MatchBudgetMs = Budget == BudgetMode.Matched && !CoOp ? BaseSpendMs : -1f;
+            Par.MatchBudgetMs = CoOp ? -1f : Budget == BudgetMode.Matched ? BaseSpendMs
+                              : Budget == BudgetMode.Original ? OriginalSpendMs() : -1f;
             Par.Step(camXZ, yaw, lastParMs);
             RecordEgress();
             if (Surge.On) Surge.Step(CrowdWorld.Dt);
@@ -922,6 +931,17 @@ namespace Parity
             ParFrameMs += ease * (lastParMs - ParFrameMs);
 
             Render();
+        }
+
+        /// <summary>MassLOD's spend this frame with its meshes at the original demo's prices, plus the headroom.</summary>
+        float OriginalSpendMs()
+        {
+            double ms = BaseSpendMs;
+            var n = Base.Counts;
+            int g = ParityTable.NAxes - 1;
+            for (int t = 0; t < OriginalGeoMs.Length; t++)
+                ms += n[g, t] * System.Math.Max(OriginalGeoMs[t] - BaseTheta[g, t], 0.0);
+            return Headroom * (float)ms;
         }
 
         static void SetView(CrowdWorld w, int k, Camera c)

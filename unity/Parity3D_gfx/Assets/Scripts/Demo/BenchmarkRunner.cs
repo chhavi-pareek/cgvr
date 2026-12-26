@@ -54,7 +54,7 @@ namespace Parity
             sb.AppendLine("n,policy,step_ms_mean,step_ms_p95,alloc_ms_mean,evals_mean,fill_mean," +
                           "budget_met_frac,kl_max_end,restorations,beh0,beh1,beh2,beh3");
             var table = d.AllocTable;
-            bool matched = d.Budget == BudgetMode.Matched;
+            bool matched = d.Budget == BudgetMode.Matched || d.Budget == BudgetMode.Original;   // a sweep is always the fair match
             Rows.Clear();
             ShowResults = false;
             Note = $"{d.Spec.Title}: crowd simulation only, rendering off; same seed and camera path; " +

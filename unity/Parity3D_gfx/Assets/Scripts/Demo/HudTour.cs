@@ -144,9 +144,9 @@ namespace Parity
                 case Knob.Budget:
                 {
                     // starts matched to MassLOD; the first drag sets PARITY's own budget
-                    bool matched = d.Budget == BudgetMode.Matched;
+                    bool matched = d.Budget != BudgetMode.Absolute;
                     float cur = matched ? d.Par.BudgetMs : d.TargetMs;
-                    GUI.Label(new Rect(r.x, r.y + 2, 250, line), matched ? $"PARITY = MassLOD  {cur:F2} ms" : $"PARITY's budget  {cur:F2} ms", mono);
+                    GUI.Label(new Rect(r.x, r.y + 2, 250, line), matched ? $"PARITY's budget  {cur:F2} ms" : $"PARITY's budget  {cur:F2} ms", mono);
                     float nv = GUI.HorizontalSlider(new Rect(r.x + 260, r.y + 5, r.width - 260 - 200, 14), cur, 0.3f, 8f);
                     if (Mathf.Abs(nv - cur) > 1e-3f) { d.Budget = BudgetMode.Absolute; d.TargetMs = nv; }
                     GUI.Label(new Rect(r.xMax - 190, r.y + 2, 190, line), $"MassLOD uses {d.BaseSpendMs:F2} ms", small);

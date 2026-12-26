@@ -426,6 +426,11 @@ namespace Parity
                 GUI.Label(new Rect(x, y, w, line), $"budget  = MassLOD's spend  {d.Par.BudgetMs:F2} ms", mono); y += line;
                 GUI.Label(new Rect(x, y, w, line), "same milliseconds, each priced by its own measured costs", small);
             }
+            else if (d.Budget == BudgetMode.Original)
+            {
+                GUI.Label(new Rect(x, y, w, line), $"budget  original demo + 25%  {d.Par.BudgetMs:F2} ms", mono); y += line;
+                GUI.Label(new Rect(x, y, w, line), $"not matched: MassLOD spends {d.BaseSpendMs:F2} ms here", small);
+            }
             else if (d.Budget == BudgetMode.Absolute)
             {
                 GUI.Label(new Rect(x, y, w, line), $"budget  {d.TargetMs:F1} ms absolute", mono); y += line;
@@ -452,9 +457,9 @@ namespace Parity
             }
             if (GUI.Button(new Rect(x + 2 * (bw2 + 6), y, bw2, 22), LookName(d.Look)))
                 d.Look = (Look)(((int)d.Look + 1) % 3);
-            string[] bud = { "bud: match", "bud: %", "bud: ms" };
+            string[] bud = { "bud: match", "bud: %", "bud: ms", "bud: original" };
             if (GUI.Button(new Rect(x + 3 * (bw2 + 6), y, bw2, 22), bud[(int)d.Budget]))
-                d.Budget = (BudgetMode)(((int)d.Budget + 1) % 3);
+                d.Budget = (BudgetMode)(((int)d.Budget + 1) % 4);
             y += 26;
             float bw3 = (w - 12) / 3f;
             string[] sets = { "plaza", "concourse", "corridor", "palace" };

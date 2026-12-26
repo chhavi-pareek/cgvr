@@ -16,12 +16,16 @@ namespace Parity
 
         void Awake() { cam = GetComponent<Camera>(); }
 
-        /// <summary>The mirror to draw the crowd into as well, or null when this camera has none.</summary>
+        /// <summary>The plaza's blurred reflection is refreshed one panel a frame, turn about: a frame's
+        /// lag does not show there, and each mirror redraws the set and the crowd.</summary>
+        bool Due => rt == null || Gfx.MirrorDivide < 4 || (Time.frameCount & 1) == (cam.rect.x > 0f ? 1 : 0);
+
+        /// <summary>The mirror to draw the crowd into this frame, or null when it is not to be drawn.</summary>
         public Camera Mirror
         {
             get
             {
-                if (!Gfx.Mirrors || !Gfx.On(Fx.Reflections) || cam.targetTexture != null) return null;
+                if (!Gfx.Mirrors || !Gfx.On(Fx.Reflections) || cam.targetTexture != null || !Due) return null;
                 if (mirror == null)
                 {
                     var go = new GameObject(name + " floor mirror");
@@ -73,7 +77,7 @@ namespace Parity
 
         void OnPreRender()
         {
-            bool live = rt != null && mirror != null && mirror.enabled && Mirror != null;
+            bool live = rt != null && Gfx.Mirrors && Gfx.On(Fx.Reflections) && cam.targetTexture == null;
             Shader.SetGlobalFloat("_MirrorOn", live ? 1f : 0f);
             if (live) Shader.SetGlobalTexture("_MirrorTex", rt);
         }

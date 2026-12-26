@@ -59,7 +59,7 @@ namespace Parity
                 Say = new[]
                 {
                     "Left: MassLOD, the crowd system in Unreal Engine 5. Right: PARITY. Same 6,000 people, same start, same camera.",
-                    "Both save time by giving some people less detail, and both get the same computer time: {mb} ms of work a frame.",
+                    "Both save time by giving some people less detail. Work a frame: MassLOD {mb} ms, PARITY at most {pb} ms.",
                 },
                 Try = "F: fly in (WASD, right-drag to look).  F again: back to the orbit.  N: next.",
                 Scene = Plaza, Agents = 6000, BudgetMs = 0f, Look = Look.Natural,
@@ -178,7 +178,7 @@ namespace Parity
                 Title = "Mysore Palace, Dasara night",
                 Say = new[]
                 {
-                    "8,000 seated people get up and leave the forecourt through four open gates. Same computer time on both sides.",
+                    "8,000 seated people get up and leave the forecourt through four open gates. Work a frame: MassLOD {mb} ms, PARITY at most {pb} ms.",
                     "Colours as before: watch the first 25 seconds as people stand up and start walking.",
                 },
                 Try = "Before going on, guess: how many people are still inside after 10 minutes?",

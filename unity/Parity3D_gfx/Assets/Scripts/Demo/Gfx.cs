@@ -193,7 +193,8 @@ namespace Parity
         /// <summary>A quarter of one panel each way; the panels render in turn and share it.</summary>
         static void EnsureShaftTarget(Camera cam)
         {
-            int w = Mathf.Max(cam.pixelWidth / 4, 16), h = Mathf.Max(cam.pixelHeight / 4, 16);
+            int div = MirrorDivide == 4 ? 6 : 4;   // the plaza's shafts are broad, so coarser does not show
+            int w = Mathf.Max(cam.pixelWidth / div, 16), h = Mathf.Max(cam.pixelHeight / div, 16);
             // a pixel of rounding between the panels must not reallocate it twice a frame
             if (ShaftTex != null && Mathf.Abs(ShaftTex.width - w) < 2 && Mathf.Abs(ShaftTex.height - h) < 2) return;
             if (ShaftTex != null) ShaftTex.Release();
