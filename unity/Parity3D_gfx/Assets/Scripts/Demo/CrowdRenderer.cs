@@ -31,12 +31,9 @@ namespace Parity
 
         // figure layout, metres, agent space (y up, facing +z)
         const float HipY = 0.90f, HipX = 0.095f, LegLen = 0.88f;
-        const float ShoulderY = 1.45f, ShoulderX = 0.215f, ArmLen = 0.64f;
-        static readonly Vector3 TorsoC = new Vector3(0f, 1.20f, 0f), TorsoS = new Vector3(1f, 1f, 0.68f);
+        const float ShoulderY = 1.45f, ShoulderX = 0.198f, ArmLen = 0.64f;
         static readonly Vector3 HeadC = new Vector3(0f, 1.635f, 0.01f);
-        static readonly Vector3 HairC = new Vector3(0f, 1.66f, -0.018f), HairS = new Vector3(1.07f, 0.82f, 1.06f);
         static readonly Vector3 BagC = new Vector3(0f, 1.22f, -0.17f), BagS = new Vector3(0.30f, 0.40f, 0.15f);
-        static readonly Vector3 BodyC = new Vector3(0f, 0.80f, 0f), BodyS = new Vector3(1f, 1f, 0.72f);
         const float CardW = 0.64f, CardH = 1.78f;
 
         readonly Mesh[] figure;      // by geometry tier
@@ -65,7 +62,8 @@ namespace Parity
             mDec = new Material(decal);
             figure = new[] { Figure(true), Figure(false), Meshes.Merge("Figure 2", new[]
             {
-                Rest(Meshes.Capsule("BodyMin", 0.21f, 1.56f, 6, 1), BodyC, BodyS, 0),
+                Rest(Meshes.Lathe("Body", 6, 0.02f, 0.10f, 0.45f, 0.13f, 0.88f, 0.17f, 1.05f, 0.165f, 1.36f, 0.215f, 1.46f, 0.15f, 1.53f, 0.05f),
+                     Vector3.zero, new Vector3(1f, 1f, 0.68f), 5),
                 Rest(Meshes.Capsule("HeadMin", 0.12f, 0.24f, 6, 2), HeadC, Vector3.one, 2),
             }), Meshes.Card(CardW, CardH) };
             this.decal = Meshes.Decal();
@@ -79,19 +77,42 @@ namespace Parity
             new Meshes.Piece { Mesh = m, Centre = new Vector3(x, pivot - 0.5f * len, 0f), Scale = Vector3.one,
                                Part = new Vector4(pivot, deg * Mathf.Deg2Rad, slot, 0f) };
 
+        /// <summary>Slots are Shaders/Crowd.cginc's: it dresses each part from its rest pose.</summary>
         static Mesh Figure(bool hi)
         {
-            var torso = hi ? Meshes.Capsule("Torso", 0.17f, 0.66f, 16, 4) : Meshes.Capsule("Torso", 0.17f, 0.66f, 8, 2);
-            var leg = hi ? Meshes.Capsule("Leg", 0.072f, LegLen, 12, 3) : Meshes.Capsule("Leg", 0.072f, LegLen, 6, 1);
-            var arm = hi ? Meshes.Capsule("Arm", 0.052f, ArmLen, 10, 3) : Meshes.Capsule("Arm", 0.052f, ArmLen, 5, 1);
-            var head = hi ? Meshes.Capsule("Head", 0.115f, 0.23f, 16, 6) : Meshes.Capsule("Head", 0.115f, 0.23f, 8, 3);
+            int n = hi ? 14 : 7, m = hi ? 9 : 5;
+            // turned profiles, bottom to top, as (height, radius) pairs; limbs about their middles
+            var torso = Meshes.Lathe("Torso", n, 0.86f, 0.10f, 0.90f, 0.155f, 1.05f, 0.145f, 1.22f, 0.165f, 1.38f, 0.186f, 1.44f, 0.172f, 1.48f, 0.11f, 1.505f, 0.06f, 1.52f, 0f);
+            var leg = Meshes.Lathe("Leg", m, -0.42f, 0.044f, -0.16f, 0.062f, -0.02f, 0.060f, 0.24f, 0.084f, 0.40f, 0.088f, 0.46f, 0f);
+            var arm = Meshes.Lathe("Arm", m, -0.33f, 0f, -0.29f, 0.034f, -0.22f, 0.030f, -0.02f, 0.041f, 0.20f, 0.049f, 0.27f, 0.043f, 0.31f, 0.024f, 0.32f, 0f);
+            var head = hi ? Meshes.Lathe("Head", 14, -0.13f, 0f, -0.118f, 0.036f, -0.08f, 0.068f, -0.02f, 0.088f, 0.04f, 0.094f, 0.09f, 0.072f, 0.115f, 0.036f, 0.122f, 0f)
+                          : Meshes.Lathe("Head", 7, -0.13f, 0f, -0.08f, 0.068f, 0.02f, 0.094f, 0.09f, 0.072f, 0.122f, 0f);
+            var ball = hi ? Meshes.Capsule("Ball", 0.5f, 1f, 8, 3) : Meshes.Capsule("Ball", 0.5f, 1f, 5, 1);
+            var headS = new Vector3(1f, 1f, 1.12f);
             var p = new List<Meshes.Piece>
             {
-                Rest(torso, TorsoC, TorsoS, 0), Rest(head, HeadC, Vector3.one, 2),
-                Limb(leg, -HipX, HipY, LegLen, 30f, 1), Limb(leg, HipX, HipY, LegLen, -30f, 1),
-                Limb(arm, -ShoulderX, ShoulderY, ArmLen, -22f, 0), Limb(arm, ShoulderX, ShoulderY, ArmLen, 22f, 0),
+                Rest(torso, Vector3.zero, new Vector3(1f, 1f, 0.66f), 0), Rest(head, HeadC, headS, 2),
+                Rest(Meshes.Lathe("Neck", hi ? 8 : 5, 1.46f, 0.058f, 1.56f, 0.050f), Vector3.zero, Vector3.one, 2),
+                // the hair mass, up and back so the face stays clear of it
+                Rest(head, HeadC + new Vector3(0f, 0.022f, -0.024f), new Vector3(1.10f, 0.95f, 1.12f), 3),
             };
-            if (hi) { p.Add(Rest(head, HairC, HairS, 3)); p.Add(Rest(Meshes.Box(), BagC, BagS, 4)); }
+            foreach (float s in new[] { -1f, 1f })
+            {
+                p.Add(Limb(leg, s * HipX, HipY, LegLen, -30f * s, 1));
+                p.Add(Limb(arm, s * ShoulderX, ShoulderY, ArmLen, 22f * s, 7));
+                var shoe = Limb(ball, s * HipX, HipY, 0f, -30f * s, 8);
+                shoe.Centre = new Vector3(s * HipX, 0.045f, 0.045f); shoe.Scale = new Vector3(0.095f, 0.085f, 0.25f);
+                p.Add(shoe);
+            }
+            if (hi)
+            {
+                p.Add(Rest(ball, new Vector3(0f, 1.625f, 0.112f), new Vector3(0.024f, 0.045f, 0.034f), 2));   // nose
+                p.Add(Rest(ball, new Vector3(-0.094f, 1.635f, 0f), new Vector3(0.022f, 0.056f, 0.036f), 2));
+                p.Add(Rest(ball, new Vector3(0.094f, 1.635f, 0f), new Vector3(0.022f, 0.056f, 0.036f), 2));
+                p.Add(Rest(Meshes.Box(), BagC, BagS, 4));
+                p.Add(Rest(ball, BagC + new Vector3(0f, -0.06f, -0.075f), new Vector3(0.22f, 0.20f, 0.09f), 4));
+            }
+            p.Add(Rest(ball, new Vector3(0f, 1.55f, -0.075f), new Vector3(0.19f, 0.30f, 0.10f), 6));   // long hair
             return Meshes.Merge(hi ? "Figure 0" : "Figure 1", p.ToArray());
         }
 
@@ -530,6 +551,37 @@ namespace Parity
                     int a = j * cols + k, b = a + 1, d = a + cols, e = d + 1;
                     t.Add(a); t.Add(d); t.Add(b);
                     t.Add(b); t.Add(d); t.Add(e);
+                }
+            var m = new Mesh { name = name };
+            m.SetVertices(v); m.SetNormals(n); m.SetTriangles(t, 0);
+            m.RecalculateBounds();
+            return m;
+        }
+
+        /// <summary>A profile of (height, radius) pairs, bottom to top, turned about y.</summary>
+        public static Mesh Lathe(string name, int seg, params float[] profile)
+        {
+            var v = new List<Vector3>();
+            var n = new List<Vector3>();
+            var t = new List<int>();
+            int rows = profile.Length / 2, cols = seg + 1;
+            for (int j = 0; j < rows; j++)
+            {
+                int a = Mathf.Max(j - 1, 0), b = Mathf.Min(j + 1, rows - 1);
+                var slope = new Vector2(profile[2 * b] - profile[2 * a], profile[2 * a + 1] - profile[2 * b + 1]).normalized;
+                for (int k = 0; k <= seg; k++)
+                {
+                    float th = 2f * Mathf.PI * k / seg, c = Mathf.Cos(th), s = Mathf.Sin(th);
+                    v.Add(new Vector3(c * profile[2 * j + 1], profile[2 * j], s * profile[2 * j + 1]));
+                    n.Add(new Vector3(c * slope.x, slope.y, s * slope.x));
+                }
+            }
+            for (int j = 0; j < rows - 1; j++)
+                for (int k = 0; k < seg; k++)
+                {
+                    int a = j * cols + k, d = a + cols;
+                    t.Add(a); t.Add(d); t.Add(a + 1);
+                    t.Add(a + 1); t.Add(d); t.Add(d + 1);
                 }
             var m = new Mesh { name = name };
             m.SetVertices(v); m.SetNormals(n); m.SetTriangles(t, 0);
