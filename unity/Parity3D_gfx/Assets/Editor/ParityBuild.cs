@@ -40,7 +40,9 @@ public static class ParityBuild
         PlayerSettings.productName = "ParityBench GFX";   // its own preferences, apart from the original demo's
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.parity.benchgfx");
         PlayerSettings.runInBackground = true;
-        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        // the window is sized for the Mac's screen; a PC fills its own instead
+        PlayerSettings.fullScreenMode = mac ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+        PlayerSettings.defaultIsNativeResolution = true;
         PlayerSettings.defaultScreenWidth = 2940;
         PlayerSettings.defaultScreenHeight = 1846;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
